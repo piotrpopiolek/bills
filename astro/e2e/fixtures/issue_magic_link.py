@@ -9,6 +9,7 @@ import sys
 from datetime import UTC, datetime
 from decimal import Decimal
 
+import tests.orm  # noqa: F401
 from src.auth.services import AuthService
 from src.bills.models import Bill, ProcessingStatus
 from tests.database import create_test_engine, session_factory
