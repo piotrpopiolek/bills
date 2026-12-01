@@ -198,11 +198,16 @@ class BillsProcessorService:
             # # wykonuje własne commit(), co jest idiomatyczne dla async SQLAlchemy (connection pooling).
             await self._create_bill_items(bill_id, normalized_items)
 
-            # Step 8: Determine final status based on validation
-            # Sprawdzamy czy jakikolwiek item wymaga weryfikacji
-            requires_verification = any(
-                not item.is_confident or item.confidence_score < 0.8
-                for item in normalized_items
+            # Step 8: Determine final status based on validation.
+            # A 5–20% sum mismatch is already flagged on the OCR payload.
+            # A missing line is not a finished receipt.
+            requires_verification = (
+                ocr_data.requires_verification
+                or len(normalized_items) < len(ocr_data.items)
+                or any(
+                    not item.is_confident or item.confidence_score < 0.8
+                    for item in normalized_items
+                )
             )
 
             final_status = (
@@ -464,12 +469,28 @@ class BillsProcessorService:
                 logger.error(
                     f"Failed to normalize item '{ocr_item.name}': {e}", exc_info=True
                 )
-                # Continue with other items even if one fails
-                # Fallback: użyj surowych danych z OCR (bez normalizacji)
-                continue
+                normalized_items.append(self._raw_unverified_item(ocr_item))
 
         logger.info(f"Normalized {len(normalized_items)}/{len(ocr_items)} items")
         return normalized_items
+
+    def _raw_unverified_item(self, ocr_item: OCRItem) -> NormalizedItem:
+        """Keep the OCR line when normalization fails. The receipt then needs review."""
+        quantity = ocr_item.quantity if ocr_item.quantity > 0 else Decimal("1")
+        unit_price = ocr_item.unit_price
+        if unit_price is None:
+            unit_price = ocr_item.total_price / quantity
+        return NormalizedItem(
+            original_text=ocr_item.name,
+            normalized_name=ocr_item.name,
+            quantity=quantity,
+            unit_price=unit_price,
+            total_price=ocr_item.total_price,
+            category_id=None,
+            product_index_id=None,
+            confidence_score=0.0,
+            is_confident=False,
+        )
 
     async def _create_bill_items(
         self, bill_id: int, items: list[NormalizedItem]

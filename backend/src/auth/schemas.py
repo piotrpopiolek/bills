@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import Field, field_validator
 
-from src.common.schemas import AppBaseModel, PaginatedResponse
+from src.common.schemas import AppBaseModel
 
 
 class MagicLinkValidationMixin:
@@ -79,24 +79,6 @@ class MagicLinkUpdate(AppBaseModel, MagicLinkValidationMixin):
     used_at: datetime | None = Field(None, description="Timestamp when token was used")
 
     redirect_url: str | None = Field(None, max_length=512, description="Redirect URL")
-
-
-# --- RESPONSE SCHEMAS (Internal) ---
-class MagicLinkInternalResponse(MagicLinkBase):
-    """
-    Internal response schema for MagicLink entity.
-    Returns full database record (for admin/debugging).
-    """
-
-    id: int = Field(..., gt=0)
-    created_at: datetime
-    updated_at: datetime
-
-
-class MagicLinkListResponse(PaginatedResponse[MagicLinkInternalResponse]):
-    """Paginated list of magic links (for admin/debugging)."""
-
-    pass
 
 
 # --- REQUEST SCHEMAS (API Endpoints) ---

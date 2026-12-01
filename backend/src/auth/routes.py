@@ -5,18 +5,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.exceptions import InvalidTokenError
 from src.auth.jwt import verify_refresh_token
-from src.auth.models import MagicLink
 from src.auth.schemas import (
-    MagicLinkInternalResponse,
-    MagicLinkListResponse,
-    MagicLinkUpdate,
     TokenRefreshRequest,
     TokenResponse,
     UserResponse,
 )
 from src.auth.services import AuthService
 from src.db.main import get_session
-from src.deps import CurrentUser
 
 router = APIRouter()
 
@@ -33,6 +28,8 @@ ServiceDependency = Annotated[AuthService, Depends(get_auth_service)]
 # Login URLs are created only inside the Telegram /login handler
 # (AuthService.create_magic_link_for_user). Do not expose an HTTP endpoint
 # that accepts telegram_user_id and returns the URL — that is account takeover.
+# Do not list, update, or delete magic-link rows over HTTP. The token is a
+# login credential, and there is no admin role to gate that access.
 
 
 @router.get(
@@ -178,132 +175,3 @@ async def refresh_tokens(
             created_at=user.created_at,
         ),
     )
-
-
-# --- ADMIN/DEBUGGING ENDPOINTS FOR MAGIC LINK CRUD ---
-
-
-@router.get(
-    "/admin/magic-links",
-    response_model=MagicLinkListResponse,
-    status_code=status.HTTP_200_OK,
-    summary="List all magic links (Admin)",
-    description="Get paginated list of all magic links. For admin/debugging purposes only.",
-    tags=["admin"],
-)
-async def get_magic_links(
-    user: CurrentUser,
-    service: ServiceDependency,
-    skip: int = Query(0, ge=0, description="Number of items to skip"),
-    limit: int = Query(100, ge=1, le=100, description="Max number of items to return"),
-) -> MagicLinkListResponse:
-    """
-    List all magic links with pagination.
-    Requires authentication.
-
-    Args:
-        user: Current authenticated user (from JWT token)
-        service: AuthService dependency
-        skip: Number of items to skip
-        limit: Max number of items to return
-
-    Returns:
-        MagicLinkListResponse with paginated results
-    """
-    page = await service.get_all(skip=skip, limit=limit)
-    return MagicLinkListResponse(
-        items=[
-            MagicLinkInternalResponse.model_validate(item) for item in page["items"]
-        ],
-        total=page["total"],
-        skip=page["skip"],
-        limit=page["limit"],
-    )
-
-
-@router.get(
-    "/admin/magic-links/{magic_link_id}",
-    response_model=MagicLinkInternalResponse,
-    status_code=status.HTTP_200_OK,
-    summary="Get magic link by ID (Admin)",
-    description="Get detailed information about a specific magic link. For admin/debugging purposes only.",
-    tags=["admin"],
-)
-async def get_magic_link(
-    magic_link_id: int, user: CurrentUser, service: ServiceDependency
-) -> MagicLink:
-    """
-    Get magic link by ID.
-    Requires authentication.
-
-    Args:
-        magic_link_id: MagicLink ID
-        user: Current authenticated user (from JWT token)
-        service: AuthService dependency
-
-    Returns:
-        MagicLinkInternalResponse with full record
-
-    Raises:
-        404: Magic link not found
-    """
-    return await service.get_by_id(magic_link_id)
-
-
-@router.patch(
-    "/admin/magic-links/{magic_link_id}",
-    response_model=MagicLinkInternalResponse,
-    status_code=status.HTTP_200_OK,
-    summary="Update magic link (Admin)",
-    description="Update magic link fields. For admin/debugging purposes only.",
-    tags=["admin"],
-)
-async def update_magic_link(
-    magic_link_id: int,
-    data: MagicLinkUpdate,
-    user: CurrentUser,
-    service: ServiceDependency,
-) -> MagicLink:
-    """
-    Update magic link record.
-    Requires authentication.
-
-    Args:
-        magic_link_id: MagicLink ID to update
-        data: Fields to update
-        user: Current authenticated user (from JWT token)
-        service: AuthService dependency
-
-    Returns:
-        MagicLinkInternalResponse with updated record
-
-    Raises:
-        404: Magic link not found
-    """
-    return await service.update(magic_link_id, data)
-
-
-@router.delete(
-    "/admin/magic-links/{magic_link_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete magic link (Admin)",
-    description="Delete a magic link record. For admin/debugging purposes only.",
-    tags=["admin"],
-)
-async def delete_magic_link(
-    magic_link_id: int, user: CurrentUser, service: ServiceDependency
-) -> None:
-    """
-    Delete magic link record.
-    Requires authentication.
-
-    Args:
-        magic_link_id: MagicLink ID to delete
-        user: Current authenticated user (from JWT token)
-        service: AuthService dependency
-
-    Raises:
-        404: Magic link not found
-    """
-    await service.delete(magic_link_id)
-    return None

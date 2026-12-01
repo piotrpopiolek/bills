@@ -166,12 +166,13 @@ async def test_injected_embedder_never_calls_gemini(
     assert seen["model"] == settings.GEMINI_EMBEDDING_MODEL
 
 
-async def test_each_embedding_retry_is_counted(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_embedding_retries_reserve_one_budget_slot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import asyncio
 
     from google.api_core import exceptions as google_exceptions
 
-    from src.product_indexes.exceptions import EmbeddingBudgetExceeded
     from src.product_indexes.gemini_embedding import GeminiProductNameEmbedder
 
     async def no_sleep(*_args: object, **_kwargs: object) -> None:
@@ -187,26 +188,15 @@ async def test_each_embedding_retry_is_counted(monkeypatch: pytest.MonkeyPatch) 
             raise google_exceptions.ResourceExhausted("quota")
         return {"embedding": FROZEN_PRODUCT_EMBEDDING}
 
-    recorded: list[int] = []
-
-    async def on_attempt(latency_ms: int) -> None:
-        recorded.append(latency_ms)
-
     checks = 0
 
     async def before_attempt() -> None:
         nonlocal checks
         checks += 1
-        if checks == 3:
-            raise EmbeddingBudgetExceeded
 
     embedder = GeminiProductNameEmbedder(embed=embed)
-    with pytest.raises(EmbeddingBudgetExceeded):
-        await embedder.embed_name(
-            "mleko",
-            before_attempt=before_attempt,
-            on_attempt=on_attempt,
-        )
+    vector = await embedder.embed_name("mleko", before_attempt=before_attempt)
 
-    assert calls == 2
-    assert len(recorded) == 2
+    assert vector == FROZEN_PRODUCT_EMBEDDING
+    assert calls == 3
+    assert checks == 1

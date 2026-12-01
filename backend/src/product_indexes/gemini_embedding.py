@@ -48,9 +48,9 @@ class GeminiProductNameEmbedder:
         before_attempt: BeforeAttempt | None = None,
         on_attempt: OnAttempt | None = None,
     ) -> list[float]:
-        vector = embedding_values(
-            await self._request(name, task_type, before_attempt, on_attempt)
-        )
+        if before_attempt is not None:
+            await before_attempt()
+        vector = embedding_values(await self._request(name, task_type, on_attempt))
         logger.info(
             "Embedded product name with %s (%s, %s dimensions).",
             settings.GEMINI_EMBEDDING_MODEL,
@@ -69,11 +69,8 @@ class GeminiProductNameEmbedder:
         self,
         name: str,
         task_type: EmbeddingTask,
-        before_attempt: BeforeAttempt | None,
         on_attempt: OnAttempt | None,
     ) -> object:
-        if before_attempt is not None:
-            await before_attempt()
         started = time.perf_counter()
         try:
             embed = self._embed or _gemini_embed_content
