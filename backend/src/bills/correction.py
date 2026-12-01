@@ -13,12 +13,13 @@ from src.bill_items.services import BillItemService
 from src.bills.models import Bill
 from src.common.exceptions import BillAccessDeniedError, ResourceNotFoundError
 from src.product_index_aliases.services import ProductIndexAliasService
+from src.product_indexes.normalization import normalize_product_name
 from src.product_indexes.schemas import ProductIndexCreate
 from src.product_indexes.services import ProductIndexService
 
 
 def names_differ(left: str | None, right: str | None) -> bool:
-    return (left or "").strip().casefold() != (right or "").strip().casefold()
+    return normalize_product_name(left) != normalize_product_name(right)
 
 
 def alias_for_rename(

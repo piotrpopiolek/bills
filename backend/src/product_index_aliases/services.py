@@ -13,6 +13,7 @@ from src.product_index_aliases.schemas import (
     ProductIndexAliasUpdate,
 )
 from src.product_indexes.models import ProductIndex
+from src.product_indexes.normalization import normalize_product_name
 from src.shops.models import Shop
 from src.users.models import User
 
@@ -211,11 +212,15 @@ class ProductIndexAliasService(
         Raises:
             IntegrityError: W przypadku naruszenia FK (product_index_id nie istnieje)
         """
+        stored_name = normalize_product_name(raw_name)
+        if not stored_name:
+            raise ValueError("Raw name cannot be empty or whitespace only")
+
         # PostgreSQL-specific UPSERT (INSERT ... ON CONFLICT ... DO UPDATE)
         stmt = (
             pg_insert(ProductIndexAlias)
             .values(
-                raw_name=raw_name,
+                raw_name=stored_name,
                 index_id=index_id,
                 shop_id=shop_id,
                 user_id=user_id,

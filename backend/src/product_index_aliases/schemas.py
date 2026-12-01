@@ -3,16 +3,19 @@ from datetime import datetime
 from pydantic import Field, field_validator
 
 from src.common.schemas import AppBaseModel, PaginatedResponse
+from src.product_indexes.normalization import normalize_product_name
 
 
 class ProductIndexAliasValidationMixin:
     @field_validator("raw_name", check_fields=False)
     @classmethod
     def validate_raw_name(cls, v: str | None) -> str | None:
-        if v is not None:
-            if not v.strip():
-                raise ValueError("Raw name cannot be empty or whitespace only")
-        return v
+        if v is None:
+            return None
+        normalized = normalize_product_name(v)
+        if not normalized:
+            raise ValueError("Raw name cannot be empty or whitespace only")
+        return normalized
 
     @field_validator("confirmations_count", check_fields=False)
     @classmethod

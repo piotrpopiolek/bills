@@ -9,6 +9,7 @@ from src.bills.correction import ReceiptCorrection, alias_for_rename, names_diff
 
 def test_same_name_does_not_write_an_alias() -> None:
     assert names_differ("Mleko", " mleko ") is False
+    assert names_differ("NAPÓJ MIGDAŁOWY 1L C", "napój  migdałowy 1l c") is False
     assert alias_for_rename("MLEKO UHT", "Mleko", "mleko") is None
 
 

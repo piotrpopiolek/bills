@@ -1,6 +1,5 @@
 import json
 import logging
-import re
 import time
 from decimal import Decimal
 
@@ -27,6 +26,7 @@ from src.product_index_aliases.models import ProductIndexAlias
 from src.product_index_aliases.services import ProductIndexAliasService
 from src.product_indexes.catalog import CatalogHit
 from src.product_indexes.models import ProductIndex
+from src.product_indexes.normalization import normalize_product_name
 from src.product_indexes.services import ProductIndexService
 
 logger = logging.getLogger(__name__)
@@ -102,27 +102,8 @@ class AICategorizationService:
         self.gemini_model = genai.GenerativeModel(settings.GEMINI_MODEL)  # type: ignore[attr-defined]
 
     def _preprocess_text(self, raw_text: str) -> str:
-        """
-        Cleans text from OCR noise.
-        1. Whitespace normalization (remove double spaces)
-        2. Symbol removal (remove weird characters at ends, e.g., _, #)
-        3. Decimal normalization (replace , with . in numbers)
-        """
-        if not raw_text:
-            return ""
-
-        # 1. Whitespace normalization
-        text = " ".join(raw_text.split())
-
-        # 2. Symbol removal (leading/trailing specific noise characters)
-        # Removing common OCR artifacts from ends: _ # - * | \ /
-        text = text.strip(" _#-*|\\/")
-
-        # 3. Decimal normalization (replace , with . in numbers)
-        # Regex to find comma between digits: (\d),(\d) -> \1.\2
-        text = re.sub(r"(\d),(\d)", r"\1.\2", text)
-
-        return text.strip()
+        """The catalog form: lowercase, one space between words, Polish letters kept."""
+        return normalize_product_name(raw_text)
 
     async def _find_by_alias(
         self, cleaned_text: str, shop_id: int | None = None, user_id: int | None = None

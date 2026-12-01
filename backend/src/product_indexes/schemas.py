@@ -4,16 +4,19 @@ from typing import Any
 from pydantic import Field, field_validator
 
 from src.common.schemas import AppBaseModel, PaginatedResponse
+from src.product_indexes.normalization import normalize_product_name
 
 
 class ProductIndexValidationMixin:
     @field_validator("name", check_fields=False)
     @classmethod
     def validate_name(cls, v: str | None) -> str | None:
-        if v is not None:
-            if not v:
-                raise ValueError("Product name cannot be empty")
-        return v
+        if v is None:
+            return None
+        normalized = normalize_product_name(v)
+        if not normalized:
+            raise ValueError("Product name cannot be empty")
+        return normalized
 
     @field_validator("category_id", check_fields=False)
     @classmethod

@@ -8,7 +8,6 @@ w Pythonie, gdzie logika biznesowa jest w serwisach, a nie w kontrolerach.
 """
 
 import logging
-import re
 from collections import Counter
 from typing import cast
 
@@ -28,6 +27,7 @@ from src.product_candidates.schemas import (
 from src.product_candidates.services import ProductCandidateService
 from src.product_index_aliases.services import ProductIndexAliasService
 from src.product_indexes.models import ProductIndex
+from src.product_indexes.normalization import normalize_product_name
 from src.product_indexes.schemas import ProductIndexCreate
 from src.product_indexes.services import ProductIndexService
 
@@ -74,35 +74,8 @@ class ProductLearningService:
         self.alias_service = alias_service
 
     def _preprocess_text_for_grouping(self, text: str) -> str:
-        """
-        Preprocessuje tekst dla potrzeb grupowania w ProductCandidate.
-
-        Most Koncepcyjny (PHP → Python):
-        W PHP używałbyś strtolower(), trim(), preg_replace().
-        W Pythonie używamy metod stringowych i re - bardziej idiomatyczne.
-
-        Args:
-            text: Surowy tekst do przetworzenia
-
-        Returns:
-            str: Znormalizowany tekst
-        """
-        if not text:
-            return ""
-
-        # 1. Normalizacja whitespace
-        text = " ".join(text.split())
-
-        # 2. Usunięcie znaków specjalnych z końców (OCR artifacts)
-        text = text.strip(" _#-*|\\/")
-
-        # 3. Normalizacja przecinków w liczbach
-        text = re.sub(r"(\d),(\d)", r"\1.\2", text)
-
-        # 4. Lowercase dla porównań
-        text = text.lower()
-
-        return text.strip()
+        """The same stored form as the product catalog."""
+        return normalize_product_name(text)
 
     async def _find_or_create_product_candidate(
         self, edited_original_text: str, category_id: int | None

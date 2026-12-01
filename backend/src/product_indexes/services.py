@@ -13,6 +13,7 @@ from src.product_indexes.catalog import CatalogHit
 from src.product_indexes.embeddings import EmbeddingTask, ProductNameEmbedder
 from src.product_indexes.exceptions import EmbeddingBudgetExceeded, EmbeddingError
 from src.product_indexes.models import PRODUCT_INDEX_EMBEDDING_DIMENSIONS, ProductIndex
+from src.product_indexes.normalization import normalize_product_name
 from src.product_indexes.schemas import ProductIndexCreate, ProductIndexUpdate
 
 
@@ -180,6 +181,7 @@ class ProductIndexService(
             )
 
         # Uniqueness Check (case-insensitive name)
+        data.name = normalize_product_name(data.name)
         await self._ensure_unique_name(data.name)
 
         embedding = await self._embedding_or_none(data.name)
@@ -232,6 +234,9 @@ class ProductIndexService(
                 )
 
         new_name = update_data.get("name")
+        if isinstance(new_name, str):
+            new_name = normalize_product_name(new_name)
+            update_data["name"] = new_name
         if isinstance(new_name, str) and new_name != product_index.name:
             await self._ensure_unique_name(new_name, exclude_id=product_index.id)
             update_data["embedding"] = await self._embedding_or_none(new_name)
@@ -282,10 +287,10 @@ class ProductIndexService(
                 resource_name="Category",
             )
 
-        # Sprawdź czy ProductIndex o tej samej nazwie już istnieje (case-insensitive)
-        stmt = select(ProductIndex).where(
-            func.lower(ProductIndex.name) == func.lower(data.name)
-        )
+        # Stored names are already in the normalized form. lower() still
+        # matches an older row that differs only by letter case.
+        data.name = normalize_product_name(data.name)
+        stmt = select(ProductIndex).where(func.lower(ProductIndex.name) == data.name)
         result = await self.session.execute(stmt)
         existing = result.scalar_one_or_none()
 

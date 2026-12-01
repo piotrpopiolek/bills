@@ -11,6 +11,7 @@ from src.bills.correction import ReceiptCorrection
 from src.bills.models import Bill, ProcessingStatus
 from src.product_index_aliases.models import ProductIndexAlias
 from src.product_indexes.models import ProductIndex
+from src.product_indexes.normalization import normalize_product_name
 
 EXTERNAL_ID = 8_100_002_101
 RECEIPT_WORDING = "MLEKO UHT QA 8100002101"
@@ -56,7 +57,7 @@ async def test_rename_persists_alias_and_user_source(
         await db_session.refresh(item)
         alias = await db_session.scalar(
             select(ProductIndexAlias).where(
-                ProductIndexAlias.raw_name == RECEIPT_WORDING
+                ProductIndexAlias.raw_name == normalize_product_name(RECEIPT_WORDING)
             )
         )
         product = await db_session.get(ProductIndex, item.index_id)
@@ -73,7 +74,7 @@ async def test_rename_persists_alias_and_user_source(
         await db_session.rollback()
         await db_session.execute(
             delete(ProductIndexAlias).where(
-                ProductIndexAlias.raw_name == RECEIPT_WORDING
+                ProductIndexAlias.raw_name == normalize_product_name(RECEIPT_WORDING)
             )
         )
         await db_session.execute(

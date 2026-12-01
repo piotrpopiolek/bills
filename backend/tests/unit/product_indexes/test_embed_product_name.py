@@ -47,7 +47,7 @@ async def test_create_stores_the_frozen_embedding() -> None:
 
     created = await service.create(ProductIndexCreate(name="Mleko 3.2%"))
 
-    assert embedder.calls == ["Mleko 3.2%"]
+    assert embedder.calls == ["mleko 3.2%"]
     assert embedder.tasks == ["retrieval_document"]
     assert created.embedding == FROZEN_PRODUCT_EMBEDDING
     session.add.assert_called_once_with(created)
@@ -108,7 +108,7 @@ async def test_renaming_recomputes_the_embedding() -> None:
     updated = await service.update(4, ProductIndexUpdate(name="Kefir"))
 
     assert updated.embedding == FROZEN_PRODUCT_EMBEDDING
-    assert embedder.calls == ["Kefir"]
+    assert embedder.calls == ["kefir"]
 
 
 async def test_category_change_does_not_embed() -> None:
