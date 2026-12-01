@@ -179,7 +179,9 @@ async def update_bill(
     """
     Update a bill by ID for the authenticated user.
     A typed shop name is normalized. Date and shop do not call the model.
+    Ownership is checked before a shop row is created.
     """
+    await service.get_by_id_and_user(bill_id=bill_id, user_id=user.id)
     if data.shop_name and data.shop_name.strip():
         shop = await ShopService(service.session).get_or_create_by_name(
             data.shop_name.strip()

@@ -1,4 +1,25 @@
+from datetime import datetime
+from decimal import Decimal
+
 from pydantic import BaseModel, ConfigDict, Field
+
+
+def json_decimal(value: object) -> Decimal | None:
+    """Accept a JSON number or string. Strict mode still rejects other types."""
+    if value is None or isinstance(value, Decimal):
+        return value
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        raise ValueError("expected a decimal")
+    return Decimal(str(value))
+
+
+def json_datetime(value: object) -> datetime | None:
+    """Accept an ISO-8601 string from JSON. Strict mode still rejects other types."""
+    if value is None or isinstance(value, datetime):
+        return value
+    if not isinstance(value, str):
+        raise ValueError("expected a datetime")
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 class AppBaseModel(BaseModel):

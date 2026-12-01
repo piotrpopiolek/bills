@@ -1,10 +1,11 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import BeforeValidator, Field, field_validator
 
 from src.bill_items.models import VerificationSource
-from src.common.schemas import AppBaseModel, PaginatedResponse
+from src.common.schemas import AppBaseModel, PaginatedResponse, json_decimal
 
 
 class BillItemValidationMixin:
@@ -102,16 +103,22 @@ class UserItemWrite(AppBaseModel):
     """Fields a person can change. Name is the only one that touches the catalog."""
 
     name: str | None = Field(None, min_length=1, max_length=255)
-    quantity: Decimal | None = Field(None, gt=0)
-    unit_price: Decimal | None = Field(None, ge=0)
-    total_price: Decimal | None = Field(None, ge=0)
+    quantity: Annotated[Decimal, BeforeValidator(json_decimal)] | None = Field(
+        None, gt=0
+    )
+    unit_price: Annotated[Decimal, BeforeValidator(json_decimal)] | None = Field(
+        None, ge=0
+    )
+    total_price: Annotated[Decimal, BeforeValidator(json_decimal)] | None = Field(
+        None, ge=0
+    )
 
 
 class UserItemCreate(AppBaseModel):
     name: str = Field(..., min_length=1, max_length=255)
-    quantity: Decimal = Field(..., gt=0)
-    unit_price: Decimal = Field(..., ge=0)
-    total_price: Decimal = Field(..., ge=0)
+    quantity: Annotated[Decimal, BeforeValidator(json_decimal)] = Field(..., gt=0)
+    unit_price: Annotated[Decimal, BeforeValidator(json_decimal)] = Field(..., ge=0)
+    total_price: Annotated[Decimal, BeforeValidator(json_decimal)] = Field(..., ge=0)
 
 
 class BillItemUpdate(AppBaseModel, BillItemValidationMixin):

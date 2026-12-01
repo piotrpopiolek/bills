@@ -1,10 +1,11 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import BeforeValidator, Field, field_validator
 
 from src.bills.models import ProcessingStatus
-from src.common.schemas import AppBaseModel, PaginatedResponse
+from src.common.schemas import AppBaseModel, PaginatedResponse, json_datetime
 
 
 class BillValidationMixin:
@@ -110,7 +111,9 @@ class BillCreate(BillBase):
 class BillUpdate(AppBaseModel, BillValidationMixin):
     status: ProcessingStatus | None = Field(None, description="Processing status")
 
-    bill_date: datetime | None = Field(None, description="Bill date")
+    bill_date: Annotated[datetime | None, BeforeValidator(json_datetime)] = Field(
+        None, description="Bill date"
+    )
 
     total_amount: Decimal | None = Field(None, ge=0, description="Total amount")
 
