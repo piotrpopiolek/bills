@@ -11,12 +11,8 @@ from decimal import Decimal
 
 from src.auth.services import AuthService
 from src.bills.models import Bill, ProcessingStatus
-from tests.support import (
-    create_test_engine,
-    create_user,
-    delete_owned_user,
-    session_factory,
-)
+from tests.database import create_test_engine, session_factory
+from tests.support import create_user, delete_owned_user
 
 EXTERNAL_ID = 8_100_001_901
 
