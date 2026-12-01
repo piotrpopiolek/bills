@@ -38,18 +38,19 @@ logging.getLogger('sqlalchemy.engine').setLevel(logging.INFO)  # Keep SQL logs v
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Initialize Telegram Bot
-    await TelegramBotService.get_application()
-    # Give bot a moment to fully initialize before registering commands
-    await asyncio.sleep(0.5)
-    # Register bot commands after full initialization
-    await TelegramBotService.register_commands()
-    # Locally Telegram cannot reach localhost — use long polling when no webhook URL is set
-    if TelegramBotService.should_use_polling():
-        await TelegramBotService.start_polling()
+    # CI and Playwright set ENV=test. A fake bot token cannot call Telegram.
+    start_bot = settings.ENV != "test"
+    if start_bot:
+        await TelegramBotService.get_application()
+        # Give bot a moment to fully initialize before registering commands
+        await asyncio.sleep(0.5)
+        await TelegramBotService.register_commands()
+        # Locally Telegram cannot reach localhost — use long polling when no webhook URL is set
+        if TelegramBotService.should_use_polling():
+            await TelegramBotService.start_polling()
     yield
-    # Shutdown: Stop Telegram Bot
-    await TelegramBotService.shutdown()
+    if start_bot:
+        await TelegramBotService.shutdown()
 
 app = FastAPI(
     title="Bills API",

@@ -6,7 +6,9 @@ def test_signed_url_uses_the_browser_host() -> None:
         "http://host.docker.internal:54321/storage/v1/object/sign/bills/a.jpg?token=abc"
     )
     public = browser_storage_url(signed, "http://127.0.0.1:54321")
-    assert public.startswith("http://127.0.0.1:54321/storage/v1/object/sign/bills/a.jpg")
+    assert public.startswith(
+        "http://127.0.0.1:54321/storage/v1/object/sign/bills/a.jpg"
+    )
     assert "token=abc" in public
 
 
