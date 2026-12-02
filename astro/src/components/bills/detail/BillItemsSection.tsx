@@ -71,7 +71,7 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
   const startEdit = (item: BillItemResponse) => {
     setEditing(item);
     setEditDraft({
-      name: item.index_name || item.original_text || '',
+      name: item.index_name || item.candidate_name || item.original_text || '',
       quantity: item.quantity,
       unitPrice: item.unit_price,
       totalPrice: item.total_price,

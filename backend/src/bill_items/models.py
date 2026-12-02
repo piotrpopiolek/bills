@@ -24,6 +24,7 @@ from src.db.main import Base
 if TYPE_CHECKING:
     from src.bills.models import Bill
     from src.categories.models import Category
+    from src.product_candidates.models import ProductCandidate
     from src.product_indexes.models import ProductIndex
 
 
@@ -60,6 +61,7 @@ class BillItem(Base):
         CheckConstraint("unit_price >= 0", name="check_unit_price_non_negative"),
         Index("idx_bill_items_bill_id", "bill_id"),
         Index("idx_bill_items_index_id", "index_id"),
+        Index("idx_bill_items_candidate_id", "candidate_id"),
         Index(
             "idx_bill_items_unverified",
             "is_verified",
@@ -95,6 +97,11 @@ class BillItem(Base):
     index_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("product_indexes.id", ondelete="SET NULL"), nullable=True
     )
+    candidate_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("product_candidates.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     original_text: Mapped[str | None] = mapped_column(Text)
     confidence_score: Mapped[Decimal | None] = mapped_column(
         Numeric(3, 2), comment="OCR confidence score (0.00-1.00)"
@@ -106,6 +113,7 @@ class BillItem(Base):
     index: Mapped[ProductIndex | None] = relationship(
         "ProductIndex", back_populates="bill_items"
     )
+    candidate: Mapped[ProductCandidate | None] = relationship("ProductCandidate")
     category_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("categories.id", ondelete="RESTRICT"), nullable=True
     )

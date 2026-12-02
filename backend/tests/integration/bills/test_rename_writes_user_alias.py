@@ -1,4 +1,4 @@
-"""Renaming a line stores an alias and marks the line as the user's correction."""
+"""The first accepted name is a candidate. The alias waits until the product exists."""
 
 from decimal import Decimal
 
@@ -9,9 +9,8 @@ from tests.fakes import install_silent_models
 from src.bill_items.models import BillItem, VerificationSource
 from src.bills.correction import ReceiptCorrection
 from src.bills.models import Bill, ProcessingStatus
-from src.product_index_aliases.models import ProductIndexAlias
+from src.product_candidates.models import ProductCandidate
 from src.product_indexes.models import ProductIndex
-from src.product_indexes.normalization import normalize_product_name
 
 EXTERNAL_ID = 8_100_002_101
 RECEIPT_WORDING = "MLEKO UHT QA 8100002101"
@@ -55,26 +54,27 @@ async def test_rename_persists_alias_and_user_source(
             total_price=None,
         )
         await db_session.refresh(item)
-        alias = await db_session.scalar(
-            select(ProductIndexAlias).where(
-                ProductIndexAlias.raw_name == normalize_product_name(RECEIPT_WORDING)
+        candidate = await db_session.scalar(
+            select(ProductCandidate).where(
+                ProductCandidate.representative_name == CHOSEN_NAME
             )
         )
-        product = await db_session.get(ProductIndex, item.index_id)
+        product = await db_session.scalar(
+            select(ProductIndex).where(ProductIndex.name == CHOSEN_NAME)
+        )
 
         assert item.verification_source == VerificationSource.USER
         assert item.is_verified is True
-        assert product is not None
-        assert product.name == CHOSEN_NAME
-        assert alias is not None
-        assert alias.user_id == user.id
-        assert alias.index_id == product.id
-        assert embedder.calls == [CHOSEN_NAME]
+        assert item.original_text == RECEIPT_WORDING
+        assert candidate is not None
+        assert item.candidate_id == candidate.id
+        assert product is None
+        assert embedder.calls == []
     finally:
         await db_session.rollback()
         await db_session.execute(
-            delete(ProductIndexAlias).where(
-                ProductIndexAlias.raw_name == normalize_product_name(RECEIPT_WORDING)
+            delete(ProductCandidate).where(
+                ProductCandidate.representative_name == CHOSEN_NAME
             )
         )
         await db_session.execute(

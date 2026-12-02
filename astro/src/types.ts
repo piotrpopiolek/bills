@@ -178,6 +178,8 @@ export interface BillItemResponse {
   bill_id: number
   index_id: number | null
   index_name: string | null
+  candidate_id: number | null
+  candidate_name: string | null
   category_id: number | null
   category_name: string | null
   created_at: string

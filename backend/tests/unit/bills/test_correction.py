@@ -69,14 +69,8 @@ def _correction(
     correction._owned_item = owned_item  # type: ignore[method-assign]
     correction._owned_bill = owned_bill  # type: ignore[method-assign]
 
-    async def create_or_get_existing(
-        _data: object, *, commit: bool = True
-    ) -> SimpleNamespace:
-        flags.append(commit)
-        return SimpleNamespace(id=7)
-
-    async def upsert_alias(**kwargs: object) -> None:
-        flags.append(bool(kwargs["commit"]))
+    async def place_name(*_args: object, **_kwargs: object) -> tuple[None, int]:
+        return None, 4
 
     async def update(*_args: object, commit: bool = True, **_kwargs: object) -> str:
         flags.append(commit)
@@ -84,8 +78,7 @@ def _correction(
             raise RuntimeError("zapis pozycji")
         return "saved"
 
-    correction.indexes.create_or_get_existing = create_or_get_existing  # type: ignore[method-assign]
-    correction.aliases.upsert_alias = upsert_alias  # type: ignore[method-assign]
+    correction._place_name = place_name  # type: ignore[method-assign]
     correction.items.update = update  # type: ignore[method-assign]
     return correction, flags
 
@@ -105,7 +98,7 @@ async def test_a_rename_commits_the_catalog_with_the_item() -> None:
     )
 
     assert saved == "saved"
-    assert flags == [False, False, False]
+    assert flags == [False]
     assert session.commits == 1
     assert session.rollbacks == 0
 
@@ -125,6 +118,6 @@ async def test_a_failed_item_save_rolls_back_the_rename() -> None:
             total_price=None,
         )
 
-    assert flags == [False, False, False]
+    assert flags == [False]
     assert session.commits == 0
     assert session.rollbacks == 1

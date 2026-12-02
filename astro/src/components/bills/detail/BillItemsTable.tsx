@@ -139,9 +139,11 @@ export const BillItemsTable: React.FC<BillItemsTableProps> = ({
         <TableBody>
           {items.map((item) => {
             // Determine product name: use normalized name if available, otherwise original text
-            const productName = item.index_name || item.original_text || '-';
-            const isNormalized = !!item.index_name;
-            const showOriginalTooltip = isNormalized && item.original_text;
+            const productName =
+              item.index_name || item.candidate_name || item.original_text || '-';
+            const showOriginalTooltip = Boolean(
+              item.original_text && productName !== item.original_text,
+            );
 
             return (
               <TableRow key={item.id}>
@@ -158,7 +160,9 @@ export const BillItemsTable: React.FC<BillItemsTableProps> = ({
                   ) : (
                     <span
                       className={cn(
-                        isNormalized ? 'font-medium' : 'italic text-muted-foreground'
+                        item.index_name || item.candidate_name
+                          ? 'font-medium'
+                          : 'italic text-muted-foreground',
                       )}
                     >
                       {productName}

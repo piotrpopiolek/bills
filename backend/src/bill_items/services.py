@@ -35,6 +35,10 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
         if bill_item.index is not None:
             index_name = bill_item.index.name
 
+        candidate_name = None
+        if bill_item.candidate is not None:
+            candidate_name = bill_item.candidate.representative_name
+
         # Extract category name if category relationship is loaded
         category_name = None
         if bill_item.category is not None:
@@ -42,6 +46,7 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
 
         response = BillItemResponse.model_validate(bill_item, from_attributes=True)
         response.index_name = index_name
+        response.candidate_name = candidate_name
         response.category_name = category_name
         return response
 
@@ -71,6 +76,7 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
             verification_source=data.verification_source,
             bill_id=data.bill_id,
             index_id=data.index_id,
+            candidate_id=data.candidate_id,
             original_text=data.original_text,
             confidence_score=data.confidence_score,
             category_id=data.category_id,
@@ -87,7 +93,11 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
             # Reload bill item with index and category relationships for response using eager loading
             stmt = (
                 select(BillItem)
-                .options(joinedload(BillItem.index), joinedload(BillItem.category))
+                .options(
+                    joinedload(BillItem.index),
+                    joinedload(BillItem.candidate),
+                    joinedload(BillItem.category),
+                )
                 .where(BillItem.id == new_bill_item.id)
             )
             result = await self.session.execute(stmt)
@@ -129,7 +139,11 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
         # Get bill item with eager loading of relationships
         stmt = (
             select(BillItem)
-            .options(joinedload(BillItem.index), joinedload(BillItem.category))
+            .options(
+                joinedload(BillItem.index),
+                joinedload(BillItem.candidate),
+                joinedload(BillItem.category),
+            )
             .where(BillItem.id == bill_item_id)
         )
         result = await self.session.execute(stmt)
@@ -188,7 +202,11 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
             # Reload bill item with index and category relationships for response using eager loading
             stmt = (
                 select(BillItem)
-                .options(joinedload(BillItem.index), joinedload(BillItem.category))
+                .options(
+                    joinedload(BillItem.index),
+                    joinedload(BillItem.candidate),
+                    joinedload(BillItem.category),
+                )
                 .where(BillItem.id == bill_item.id)
             )
             result = await self.session.execute(stmt)
@@ -345,8 +363,9 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
         item_stmt = (
             select(BillItem)
             .options(
-                joinedload(BillItem.index),  # Eager load ProductIndex
-                joinedload(BillItem.category),  # Eager load Category
+                joinedload(BillItem.index),
+                joinedload(BillItem.candidate),
+                joinedload(BillItem.category),
             )
             .where(BillItem.bill_id == bill_id)
             .offset(skip)
@@ -387,7 +406,11 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
         # Use eager loading to fetch index and category relationships in one query (LEFT JOIN)
         stmt = (
             select(BillItem)
-            .options(joinedload(BillItem.index), joinedload(BillItem.category))
+            .options(
+                joinedload(BillItem.index),
+                joinedload(BillItem.candidate),
+                joinedload(BillItem.category),
+            )
             .where(BillItem.id == bill_item_id)
         )
         result = await self.session.execute(stmt)
@@ -418,7 +441,11 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
         # Fetch items with eager loading of index and category relationships (prevents N+1 queries)
         stmt = (
             select(BillItem)
-            .options(joinedload(BillItem.index), joinedload(BillItem.category))
+            .options(
+                joinedload(BillItem.index),
+                joinedload(BillItem.candidate),
+                joinedload(BillItem.category),
+            )
             .offset(skip)
             .limit(limit)
             .order_by(BillItem.id)

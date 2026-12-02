@@ -10,7 +10,7 @@ from tests.support import access_token_for
 
 from src.bill_items.models import BillItem, VerificationSource
 from src.bills.models import Bill, ProcessingStatus
-from src.product_index_aliases.models import ProductIndexAlias
+from src.product_candidates.models import ProductCandidate
 from src.product_indexes.models import ProductIndex
 
 EXTERNAL_ID = 8_100_002_201
@@ -32,7 +32,6 @@ async def test_owner_add_price_rename_and_delete_persist(
     await db_session.commit()
     await db_session.refresh(bill)
     bill_id = bill.id
-    user_id = user.id
     headers = {"Authorization": f"Bearer {access_token_for(db_session, user)}"}
 
     try:
@@ -54,7 +53,9 @@ async def test_owner_add_price_rename_and_delete_persist(
         assert item.original_text == ADDED_NAME
         assert item.verification_source == VerificationSource.USER
         assert item.is_verified is True
-        assert embedder.calls == [ADDED_NAME]
+        assert item.index_id is None
+        assert item.candidate_id is not None
+        assert embedder.calls == []
 
         embedder.calls.clear()
         priced = await api_client.patch(
@@ -77,14 +78,16 @@ async def test_owner_add_price_rename_and_delete_persist(
         )
         assert renamed.status_code == 200
         await db_session.refresh(item)
-        alias = await db_session.scalar(
-            select(ProductIndexAlias).where(ProductIndexAlias.raw_name == ADDED_NAME)
+        renamed_candidate = await db_session.scalar(
+            select(ProductCandidate).where(
+                ProductCandidate.representative_name == RENAMED_NAME
+            )
         )
-        assert item.verification_source == VerificationSource.USER
-        assert alias is not None
-        assert alias.user_id == user_id
-        assert alias.index_id == item.index_id
-        assert embedder.calls == [RENAMED_NAME]
+        assert item.original_text == ADDED_NAME
+        assert item.index_id is None
+        assert renamed_candidate is not None
+        assert renamed_candidate.status == "pending"
+        assert embedder.calls == []
 
         removed = await api_client.delete(
             f"/api/bills/{bill_id}/items/{item_id}",
@@ -102,7 +105,9 @@ async def test_owner_add_price_rename_and_delete_persist(
     finally:
         await db_session.rollback()
         await db_session.execute(
-            delete(ProductIndexAlias).where(ProductIndexAlias.raw_name == ADDED_NAME)
+            delete(ProductCandidate).where(
+                ProductCandidate.representative_name.in_([ADDED_NAME, RENAMED_NAME])
+            )
         )
         await db_session.execute(
             delete(ProductIndex).where(

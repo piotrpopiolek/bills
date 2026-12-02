@@ -81,7 +81,7 @@ export const ProductCandidatesView: React.FC = () => {
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold tracking-tight">Kandydaci na Produkty</h1>
         <p className="text-muted-foreground">
-          Przeglądaj kandydatów na produkty oczekujących na weryfikację. Kandydaci są tworzeni automatycznie podczas przetwarzania paragonów i wymagają potwierdzenia przed dodaniem do katalogu produktów.
+          Kandydat powstaje, gdy zatwierdzisz nazwę, której nie ma jeszcze w katalogu. Produkt powstaje po trzech takich zatwierdzeniach.
         </p>
       </div>
 

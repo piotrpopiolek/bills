@@ -41,6 +41,13 @@ class BillItemValidationMixin:
                 raise ValueError("Index ID must be a positive integer")
         return v
 
+    @field_validator("candidate_id", check_fields=False)
+    @classmethod
+    def validate_candidate_id(cls, v: int | None) -> int | None:
+        if v is not None and v <= 0:
+            raise ValueError("Candidate ID must be a positive integer")
+        return v
+
     @field_validator("original_text", check_fields=False)
     @classmethod
     def validate_original_text(cls, v: str | None) -> str | None:
@@ -77,6 +84,10 @@ class BillItemBase(AppBaseModel, BillItemValidationMixin):
 
     index_id: int | None = Field(
         None, gt=0, description="Product index ID (optional, must be positive)"
+    )
+
+    candidate_id: int | None = Field(
+        None, gt=0, description="Pending product candidate (optional, must be positive)"
     )
 
     original_text: str | None = Field(
@@ -140,6 +151,10 @@ class BillItemUpdate(AppBaseModel, BillItemValidationMixin):
 
     index_id: int | None = Field(None, gt=0, description="Product index ID")
 
+    candidate_id: int | None = Field(
+        None, gt=0, description="Pending product candidate"
+    )
+
     original_text: str | None = Field(None, description="Original OCR text of the item")
 
     category_id: int | None = Field(None, gt=0, description="Category ID")
@@ -156,6 +171,10 @@ class BillItemResponse(BillItemBase):
     index_name: str | None = Field(
         None,
         description="Name of the product index associated with this bill item (loaded from index relationship)",
+    )
+    candidate_name: str | None = Field(
+        None,
+        description="Name of the pending candidate when the product is not in the catalog yet",
     )
     category_name: str | None = Field(
         None,
