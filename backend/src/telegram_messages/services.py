@@ -89,7 +89,9 @@ class TelegramMessageService(
 
         return new_message
 
-    async def list_for_user(self, user_id: int, skip: int, limit: int) -> dict[str, Any]:
+    async def list_for_user(
+        self, user_id: int, skip: int, limit: int
+    ) -> dict[str, Any]:
         """Messages belonging to one account. Login links stay with their owner."""
         where = TelegramMessage.user_id == user_id
         total = await self.session.scalar(

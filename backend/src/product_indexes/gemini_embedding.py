@@ -72,18 +72,17 @@ class GeminiProductNameEmbedder:
         on_attempt: OnAttempt | None,
     ) -> object:
         started = time.perf_counter()
-        try:
-            embed = self._embed or _gemini_embed_content
-            return await embed(
-                model=settings.GEMINI_EMBEDDING_MODEL,
-                content=name,
-                task_type=task_type,
-                output_dimensionality=PRODUCT_INDEX_EMBEDDING_DIMENSIONS,
-                request_options={"timeout": settings.GEMINI_TIMEOUT},
-            )
-        finally:
-            if on_attempt is not None:
-                await on_attempt(int((time.perf_counter() - started) * 1000))
+        embed = self._embed or _gemini_embed_content
+        result = await embed(
+            model=settings.GEMINI_EMBEDDING_MODEL,
+            content=name,
+            task_type=task_type,
+            output_dimensionality=PRODUCT_INDEX_EMBEDDING_DIMENSIONS,
+            request_options={"timeout": settings.GEMINI_TIMEOUT},
+        )
+        if on_attempt is not None:
+            await on_attempt(int((time.perf_counter() - started) * 1000))
+        return result
 
 
 async def _gemini_embed_content(**kwargs: Any) -> object:

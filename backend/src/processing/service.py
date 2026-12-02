@@ -196,14 +196,15 @@ class BillsProcessorService:
             # # Most Koncepcyjny (PHP → Python): W Symfony/Laravel, Doctrine/Eloquent automatycznie
             # # zarządza transakcjami przez EntityManager/DB facade. W SQLAlchemy async, każdy serwis
             # # wykonuje własne commit(), co jest idiomatyczne dla async SQLAlchemy (connection pooling).
-            await self._create_bill_items(bill_id, normalized_items)
+            saved_count = await self._create_bill_items(bill_id, normalized_items)
 
             # Step 8: Determine final status based on validation.
             # A 5–20% sum mismatch is already flagged on the OCR payload.
-            # A missing line is not a finished receipt.
+            # A missing line, including one that failed to save, is not a finished receipt.
             requires_verification = (
                 ocr_data.requires_verification
                 or len(normalized_items) < len(ocr_data.items)
+                or saved_count < len(normalized_items)
                 or any(
                     not item.is_confident or item.confidence_score < 0.8
                     for item in normalized_items
@@ -494,7 +495,7 @@ class BillsProcessorService:
 
     async def _create_bill_items(
         self, bill_id: int, items: list[NormalizedItem]
-    ) -> None:
+    ) -> int:
         """
         Tworzy BillItems z znormalizowanych pozycji.
 
@@ -510,10 +511,13 @@ class BillsProcessorService:
         Args:
             bill_id: ID paragonu
             items: Lista znormalizowanych pozycji (NormalizedItem)
+
+        Returns:
+            Liczba pozycji faktycznie zapisanych w bazie.
         """
         if not items:
             logger.warning(f"No normalized items for bill_id={bill_id}")
-            return
+            return 0
 
         created_count = 0
         for normalized_item in items:
@@ -529,16 +533,28 @@ class BillsProcessorService:
 
             except Exception as e:
                 logger.error(
-                    f"Failed to create bill_item for bill_id={bill_id}, "
-                    f"item={normalized_item.original_text}: {e}",
+                    "Nie zapisano pozycji '%s' paragonu %s: %s",
+                    normalized_item.original_text,
+                    bill_id,
+                    e,
                     exc_info=True,
                 )
-                # Continue with other items even if one fails
                 continue
 
-        logger.info(
-            f"Created {created_count}/{len(items)} bill_items for bill_id={bill_id}"
-        )
+        if created_count < len(items):
+            logger.error(
+                "Paragon %s ma w bazie %s z %s pozycji",
+                bill_id,
+                created_count,
+                len(items),
+            )
+        else:
+            logger.info(
+                "Zapisano %s pozycji paragonu %s",
+                created_count,
+                bill_id,
+            )
+        return created_count
 
     def _map_normalized_to_bill_item(
         self, bill_id: int, normalized_item: NormalizedItem

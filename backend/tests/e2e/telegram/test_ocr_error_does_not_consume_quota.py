@@ -1,4 +1,4 @@
-"""A queued photo does not use a monthly slot. A failed OCR pass does not either."""
+"""A queued photo holds a monthly slot. A failed OCR pass releases it."""
 
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -14,9 +14,7 @@ from src.config import settings
 EXTERNAL_ID = 8_100_001_801
 
 
-async def test_accepted_photo_is_queued_without_using_the_quota(
-    db_session, owned
-) -> None:
+async def test_accepted_photo_is_queued_and_holds_a_slot(db_session, owned) -> None:
     user = await owned(EXTERNAL_ID)
     queued: list[int] = []
 
@@ -29,7 +27,7 @@ async def test_accepted_photo_is_queued_without_using_the_quota(
 
     assert queued
     counted = await bill_count(db_session, user.id)
-    assert counted == 0
+    assert counted == 1
     update.message.reply_text.return_value.edit_text.assert_awaited_with(
         f"Zdjęcie przyjęte.\nID: {queued[0]}"
     )

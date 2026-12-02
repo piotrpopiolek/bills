@@ -12,14 +12,24 @@ from src.users.models import User
 from src.users.schemas import UserCreate, UserUpdate
 
 _MONTHLY_QUOTA_STATUSES = (
+    ProcessingStatus.PENDING,
+    ProcessingStatus.PROCESSING,
     ProcessingStatus.COMPLETED,
     ProcessingStatus.TO_VERIFY,
 )
 
 
+_RECEIPT_QUOTA_LOCK_OFFSET = 2_000_000_000
+
+
 def receipt_counts_toward_monthly_limit(status: ProcessingStatus) -> bool:
-    """OCR success uses a monthly slot. A queued or failed pass does not."""
+    """A queued or kept receipt uses a monthly slot. A failed pass does not."""
     return status in _MONTHLY_QUOTA_STATUSES
+
+
+def receipt_quota_lock_key(user_id: int) -> int:
+    """Serialize one user's receipt insert so two photos cannot pass the cap together."""
+    return _RECEIPT_QUOTA_LOCK_OFFSET + user_id
 
 
 class UserService(AppService[User, UserCreate, UserUpdate]):
@@ -135,9 +145,9 @@ class UserService(AppService[User, UserCreate, UserUpdate]):
         """
         Count bills that consume the user's monthly freemium quota.
 
-        Only a receipt OCR kept (completed or to verify) uses a slot. A queued
-        photo is still pending, and a failed pass stays ERROR for the user.
-        Neither uses one of the 100 monthly slots.
+        A receipt still in the queue (pending or processing) holds a slot, as
+        does one OCR kept (completed or to verify). A failed pass stays ERROR
+        and releases the slot.
 
         Args:
             user_id: User ID to count bills for

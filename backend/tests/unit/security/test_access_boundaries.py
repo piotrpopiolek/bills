@@ -28,7 +28,9 @@ def test_webhook_without_a_secret_is_refused(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", "")
 
     async def call() -> None:
-        await telegram_webhook(request=None, session=None, x_telegram_bot_api_secret_token=None)  # type: ignore[arg-type]
+        await telegram_webhook(
+            request=None, session=None, x_telegram_bot_api_secret_token=None
+        )  # type: ignore[arg-type]
 
     with pytest.raises(HTTPException) as raised:
         import asyncio

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from src.bills.models import Bill, ProcessingStatus
 from src.config import settings
 from src.db.main import AsyncSessionLocal
+from src.processing.exceptions import ReceiptInProgress
 from src.worker.queue import PROCESS_RECEIPT_JOB
 
 logger = logging.getLogger(__name__)
@@ -89,6 +90,15 @@ async def process_receipt_job(ctx: dict[str, Any], bill_id: int) -> None:
         await reopen_receipt(bill_id)
     try:
         await run_receipt(bill_id)
+    except ReceiptInProgress as exc:
+        logger.info(
+            "Paragon %s jest już przetwarzany, próba %s nie oznacza błędu",
+            bill_id,
+            attempt,
+        )
+        if attempt >= settings.RECEIPT_JOB_MAX_TRIES:
+            raise
+        raise Retry(defer=settings.RECEIPT_JOB_RETRY_SECONDS) from exc
     except Exception as exc:
         if attempt >= settings.RECEIPT_JOB_MAX_TRIES:
             try:

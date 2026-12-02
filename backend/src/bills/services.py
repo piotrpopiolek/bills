@@ -8,7 +8,7 @@ from sqlalchemy.orm import joinedload
 
 from src.bill_items.models import BillItem
 from src.bills.acceptance import sync_bill_acceptance
-from src.bills.models import Bill
+from src.bills.models import Bill, ProcessingStatus
 from src.bills.schemas import BillCreate, BillResponse, BillUpdate
 from src.common.exceptions import BillAccessDeniedError, ResourceNotFoundError
 from src.common.services import AppService
@@ -147,7 +147,12 @@ class BillService(AppService[Bill, BillCreate, BillUpdate]):
         for key, value in update_data.items():
             setattr(bill, key, value)
 
-        if "total_amount" in update_data:
+        # An explicit review status stays. Sync would otherwise close a receipt
+        # whose stored lines already sum to the total after one line failed to save.
+        if (
+            "total_amount" in update_data
+            and update_data.get("status") is not ProcessingStatus.TO_VERIFY
+        ):
             await sync_bill_acceptance(self.session, bill.id)
 
         try:

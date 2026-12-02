@@ -10,6 +10,7 @@ from src.auth.exceptions import InvalidTokenError
 from src.auth.jwt import get_user_id_from_token
 from src.auth.services import AuthService
 from src.db.main import get_session as get_session
+from src.users.admin_bootstrap import grant_admin_when_missing
 from src.users.models import User
 
 # Logger for this module
@@ -78,6 +79,7 @@ async def get_current_user(
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
+        await grant_admin_when_missing(db, user)
         return user
 
     except InvalidTokenError as exc:

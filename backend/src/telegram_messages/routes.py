@@ -62,7 +62,9 @@ async def get_telegram_message(
     """
     message = await service.get_by_id(message_id)
     if message.user_id != user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu"
+        )
     return message
 
 
@@ -100,9 +102,13 @@ async def update_telegram_message(
     """
     message = await service.get_by_id(message_id)
     if message.user_id != user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu"
+        )
     if data.user_id is not None and data.user_id != user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu"
+        )
     return await service.update(message_id, data)
 
 
@@ -120,6 +126,8 @@ async def delete_telegram_message(
     """
     message = await service.get_by_id(message_id)
     if message.user_id != user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu"
+        )
     await service.delete(message_id)
     return None

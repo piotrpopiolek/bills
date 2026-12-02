@@ -22,6 +22,8 @@ class EmbeddingUsage(Protocol):
 
     async def finish_embedding(self, call_id: int, *, latency_ms: int) -> None: ...
 
+    async def release(self, call_id: int) -> None: ...
+
 
 _embedding_reservation: ContextVar[int | None] = ContextVar(
     "embedding_reservation", default=None
@@ -51,12 +53,18 @@ class ProductIndexService(
     async def _embedding_for(
         self, name: str, *, task_type: EmbeddingTask = "retrieval_document"
     ) -> list[float]:
-        vector = await self._name_embedder().embed_name(
-            name,
-            task_type=task_type,
-            before_attempt=self._reject_if_over_budget,
-            on_attempt=self._record_embedding_attempt,
-        )
+        try:
+            vector = await self._name_embedder().embed_name(
+                name,
+                task_type=task_type,
+                before_attempt=self._reject_if_over_budget,
+                on_attempt=self._record_embedding_attempt,
+            )
+        except EmbeddingBudgetExceeded:
+            raise
+        except Exception:
+            await self._release_embedding_reservation()
+            raise
         if len(vector) != PRODUCT_INDEX_EMBEDDING_DIMENSIONS:
             raise EmbeddingError(
                 f"Embedding ma {len(vector)} wymiarów, "
@@ -80,6 +88,13 @@ class ProductIndexService(
             return
         await self._usage.finish_embedding(call_id, latency_ms=latency_ms)
         _embedding_reservation.set(None)
+
+    async def _release_embedding_reservation(self) -> None:
+        call_id = _embedding_reservation.get()
+        if self._usage is None or call_id is None:
+            return
+        _embedding_reservation.set(None)
+        await self._usage.release(call_id)
 
     async def _embedding_or_none(self, name: str) -> list[float] | None:
         try:

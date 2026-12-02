@@ -1,7 +1,7 @@
 import logging
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload
 
 from src.auth.services import AuthService
@@ -26,7 +26,7 @@ from src.telegram.utils import (
     format_monthly_report,
     format_weekly_report,
 )
-from src.users.services import UserService
+from src.users.services import UserService, receipt_quota_lock_key
 from src.worker.queue import enqueue_receipt, receipt_job_active
 from telegram import CallbackQuery, Update
 from telegram.ext import ContextTypes
@@ -673,6 +673,26 @@ async def handle_receipt_image(
                     )
                 bill = existing_bill
             else:
+                await session.execute(
+                    text("SELECT pg_advisory_xact_lock(CAST(:key AS bigint))"),
+                    {"key": receipt_quota_lock_key(user_id)},
+                )
+                usage_stats = await user_service.get_user_usage_stats(user_id)
+                if usage_stats["remaining_bills"] <= 0:
+                    await session.rollback()
+                    await status_message.edit_text(
+                        f"⚠️ Osiągnięto miesięczny limit {monthly_limit} paragonów.\n\n"
+                        f"Limit zresetuje się w przyszłym miesiącu.\n"
+                        f"Obecnie przetworzono: {usage_stats['bills_this_month']} "
+                        "paragonów w tym miesiącu."
+                    )
+                    logger.info(
+                        "User %s exceeded monthly limit before save: %s/%s",
+                        user_id,
+                        usage_stats["bills_this_month"],
+                        monthly_limit,
+                    )
+                    return
                 bill = await bill_service.create(
                     BillCreate(
                         bill_date=None,

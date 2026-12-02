@@ -16,6 +16,7 @@ from src.auth.schemas import MagicLinkCreate, MagicLinkUpdate
 from src.common.exceptions import ResourceAlreadyExistsError, UserCreationError
 from src.common.services import AppService
 from src.config import settings
+from src.users.admin_bootstrap import grant_admin_when_missing
 from src.users.models import User
 from src.users.schemas import UserCreate
 from src.users.services import UserService
@@ -349,6 +350,7 @@ class AuthService(AppService[MagicLink, MagicLinkCreate, MagicLinkUpdate]):
         # Try to get existing user
         user = await self.get_user_by_telegram_id(telegram_user_id)
         if user:
+            await grant_admin_when_missing(self.session, user)
             return user
 
         # User doesn't exist, create new one
@@ -357,12 +359,14 @@ class AuthService(AppService[MagicLink, MagicLinkCreate, MagicLinkUpdate]):
             user = await user_service.create(
                 UserCreate(external_id=telegram_user_id, is_active=True)
             )
+            await grant_admin_when_missing(self.session, user)
             return user
         except ResourceAlreadyExistsError:
             # Race condition: user was created between check and create
             # Retry getting the user
             user = await self.get_user_by_telegram_id(telegram_user_id)
             if user:
+                await grant_admin_when_missing(self.session, user)
                 return user
             # If still not found, re-raise the exception
             raise

@@ -189,14 +189,70 @@ async def test_embedding_retries_reserve_one_budget_slot(
         return {"embedding": FROZEN_PRODUCT_EMBEDDING}
 
     checks = 0
+    recorded = 0
 
     async def before_attempt() -> None:
         nonlocal checks
         checks += 1
 
+    async def on_attempt(_latency_ms: int) -> None:
+        nonlocal recorded
+        recorded += 1
+
     embedder = GeminiProductNameEmbedder(embed=embed)
-    vector = await embedder.embed_name("mleko", before_attempt=before_attempt)
+    vector = await embedder.embed_name(
+        "mleko", before_attempt=before_attempt, on_attempt=on_attempt
+    )
 
     assert vector == FROZEN_PRODUCT_EMBEDDING
     assert calls == 3
     assert checks == 1
+    assert recorded == 1
+
+
+async def test_a_failed_embedding_returns_the_budget_slot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+
+    from google.api_core import exceptions as google_exceptions
+
+    from src.product_indexes.gemini_embedding import GeminiProductNameEmbedder
+    from src.product_indexes.services import ProductIndexService
+
+    async def no_sleep(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(asyncio, "sleep", no_sleep)
+
+    class _Usage:
+        def __init__(self) -> None:
+            self.finished: list[int] = []
+            self.released: list[int] = []
+
+        async def try_reserve_embedding(self, *, model: str) -> int | None:
+            del model
+            return 7
+
+        async def finish_embedding(self, call_id: int, *, latency_ms: int) -> None:
+            del latency_ms
+            self.finished.append(call_id)
+
+        async def release(self, call_id: int) -> None:
+            self.released.append(call_id)
+
+    async def embed(**_kwargs: Any) -> dict[str, list[float]]:
+        raise google_exceptions.ResourceExhausted("quota")
+
+    usage = _Usage()
+    service = ProductIndexService(
+        AsyncMock(),
+        GeminiProductNameEmbedder(embed=embed),
+        usage=usage,  # type: ignore[arg-type]
+    )
+
+    with pytest.raises(google_exceptions.ResourceExhausted):
+        await service.embed_name("mleko")
+
+    assert usage.finished == []
+    assert usage.released == [7]

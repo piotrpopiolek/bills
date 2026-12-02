@@ -216,7 +216,8 @@ In scope (MVP):
 - Web app: bill status (polled), correction of lines, shop, and date. A renamed product stores an alias.
 - The app shows the difference between the line sum and the receipt total. That 20% OCR check stays on the read, not on a user edit.
 - Passwordless login via a magic link from the bot.
-- Freemium: 100 kept receipts per month. A queued or failed read does not use a slot.
+- Freemium: 100 receipts per month, including ones still in the queue. A failed read does not use a slot.
+- Shared catalog writes require an administrator. When none exists, the first account becomes one.
 
 Out of scope (MVP):
 
