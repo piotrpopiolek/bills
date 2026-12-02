@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bill_items.models import BillItem
-from src.bill_items.schemas import BillItemResponse
+from src.bill_items.schemas import BillItemResponse, BillItemUpdate
 from src.bill_items.services import BillItemService
 from src.bills.models import Bill, ProcessingStatus
 from src.bills.schemas import BillUpdate
@@ -220,15 +220,15 @@ class BillVerificationService:
             ResourceNotFoundError: Jeśli pozycja nie istnieje
             BillAccessDeniedError: Jeśli pozycja nie należy do użytkownika
         """
-        # Pobierz pozycję i sprawdź ownership
         bill_item = await self.bill_item_service.get_by_id(bill_item_id)
-
-        # Sprawdź ownership przez Bill
         await self._verify_bill_ownership(bill_item.bill_id, user_id)
-
+        skipped = await self.bill_item_service.update(
+            bill_item_id,
+            BillItemUpdate(is_verified=True),
+            user_id=user_id,
+        )
         logger.info(f"Skipped bill_item_id={bill_item_id} for user_id={user_id}")
-
-        return bill_item
+        return skipped
 
     async def check_all_items_verified(self, bill_id: int, user_id: int) -> bool:
         """

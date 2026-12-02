@@ -10,6 +10,8 @@ from src.bill_items.schemas import (
     BillItemUpdate,
 )
 from src.bill_items.services import BillItemService
+from src.bills.models import Bill
+from src.common.exceptions import BillAccessDeniedError, ResourceNotFoundError
 from src.db.main import get_session
 from src.deps import CurrentUser
 
@@ -41,7 +43,7 @@ async def get_bill_items(
     List all bill items.
     Requires authentication.
     """
-    return await service.get_all(skip=skip, limit=limit)
+    return await service.get_all(skip=skip, limit=limit, owner_id=user.id)
 
 
 @router.get(
@@ -57,7 +59,7 @@ async def get_bill_item(
     Get bill item by ID.
     Requires authentication.
     """
-    return await service.get_by_id(bill_item_id)
+    return await service.update(bill_item_id, BillItemUpdate(), user.id)
 
 
 @router.post(
@@ -73,6 +75,11 @@ async def create_bill_item(
     Create a new bill item.
     Requires authentication.
     """
+    bill = await service.session.get(Bill, data.bill_id)
+    if bill is None:
+        raise ResourceNotFoundError("Bill", data.bill_id)
+    if bill.user_id != user.id:
+        raise BillAccessDeniedError(data.bill_id)
     return await service.create(data)
 
 
@@ -92,7 +99,7 @@ async def update_bill_item(
     Update a bill item.
     Requires authentication.
     """
-    return await service.update(bill_item_id, data)
+    return await service.update(bill_item_id, data, user.id)
 
 
 @router.delete(
@@ -107,5 +114,6 @@ async def delete_bill_item(
     Delete a bill item.
     Requires authentication.
     """
+    await service.update(bill_item_id, BillItemUpdate(), user.id)
     await service.delete(bill_item_id)
     return None

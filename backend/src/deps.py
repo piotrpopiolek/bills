@@ -150,6 +150,19 @@ async def get_current_user_optional(
         return None
 
 
+async def require_admin(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    """Shared catalog writes are limited to administrator accounts."""
+    if not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak uprawnień administratora",
+        )
+    return current_user
+
+
 # Type aliases for easier use in route handlers
 CurrentUser = Annotated[User, Depends(get_current_user)]
 CurrentUserOptional = Annotated[User | None, Depends(get_current_user_optional)]
+AdminUser = Annotated[User, Depends(require_admin)]

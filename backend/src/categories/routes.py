@@ -11,7 +11,7 @@ from src.categories.schemas import (
 )
 from src.categories.services import CategoryService
 from src.db.main import get_session
-from src.deps import CurrentUser
+from src.deps import AdminUser, CurrentUser
 
 router = APIRouter()
 
@@ -67,7 +67,7 @@ async def get_category(
     summary="Create a new category",
 )
 async def create_category(
-    data: CategoryCreate, user: CurrentUser, service: ServiceDependency
+    data: CategoryCreate, admin: AdminUser, service: ServiceDependency
 ) -> CategoryResponse:
     """
     Create a new category.
@@ -85,7 +85,7 @@ async def create_category(
 async def update_category(
     category_id: int,
     data: CategoryUpdate,
-    user: CurrentUser,
+    admin: AdminUser,
     service: ServiceDependency,
 ) -> CategoryResponse:
     """
@@ -101,7 +101,7 @@ async def update_category(
     summary="Delete a category",
 )
 async def delete_category(
-    category_id: int, user: CurrentUser, service: ServiceDependency
+    category_id: int, admin: AdminUser, service: ServiceDependency
 ) -> None:
     """
     Delete a category.

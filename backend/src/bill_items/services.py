@@ -421,7 +421,9 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
 
         return self._to_response(bill_item)
 
-    async def get_all(self, skip: int = 0, limit: int = 100) -> dict[str, Any]:
+    async def get_all(
+        self, skip: int = 0, limit: int = 100, *, owner_id: int | None = None
+    ) -> dict[str, Any]:
         """
         Get all bill items with pagination and eager loading of index and category relationships.
         Uses eager loading (joinedload) to fetch relationships efficiently (avoids N+1 queries).
@@ -433,23 +435,22 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
         Returns:
             Dictionary with paginated bill items and index_name/category_name populated
         """
-        # Count total items
         count_stmt = select(func.count()).select_from(BillItem)
+        stmt = select(BillItem).options(
+            joinedload(BillItem.index),
+            joinedload(BillItem.candidate),
+            joinedload(BillItem.category),
+        )
+        if owner_id is not None:
+            count_stmt = count_stmt.join(Bill, Bill.id == BillItem.bill_id).where(
+                Bill.user_id == owner_id
+            )
+            stmt = stmt.join(Bill, Bill.id == BillItem.bill_id).where(
+                Bill.user_id == owner_id
+            )
         count_result = await self.session.execute(count_stmt)
         total = count_result.scalar() or 0
-
-        # Fetch items with eager loading of index and category relationships (prevents N+1 queries)
-        stmt = (
-            select(BillItem)
-            .options(
-                joinedload(BillItem.index),
-                joinedload(BillItem.candidate),
-                joinedload(BillItem.category),
-            )
-            .offset(skip)
-            .limit(limit)
-            .order_by(BillItem.id)
-        )
+        stmt = stmt.offset(skip).limit(limit).order_by(BillItem.id)
         result = await self.session.execute(stmt)
         items = result.scalars().all()
 

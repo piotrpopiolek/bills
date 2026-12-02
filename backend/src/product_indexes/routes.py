@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.ai.usage import ModelUsage
 from src.db.main import get_session
-from src.deps import CurrentUser
+from src.deps import AdminUser, CurrentUser
 from src.product_indexes.models import ProductIndex
 from src.product_indexes.schemas import (
     ProductIndexCreate,
@@ -69,7 +69,7 @@ async def get_product_index(
     summary="Create a new product index",
 )
 async def create_product_index(
-    data: ProductIndexCreate, user: CurrentUser, service: ServiceDependency
+    data: ProductIndexCreate, admin: AdminUser, service: ServiceDependency
 ) -> ProductIndex:
     """
     Create a new product index.
@@ -87,7 +87,7 @@ async def create_product_index(
 async def update_product_index(
     product_index_id: int,
     data: ProductIndexUpdate,
-    user: CurrentUser,
+    admin: AdminUser,
     service: ServiceDependency,
 ) -> ProductIndex:
     """
@@ -103,7 +103,7 @@ async def update_product_index(
     summary="Delete a product index",
 )
 async def delete_product_index(
-    product_index_id: int, user: CurrentUser, service: ServiceDependency
+    product_index_id: int, admin: AdminUser, service: ServiceDependency
 ) -> None:
     """
     Delete a product index.

@@ -57,6 +57,12 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=expression.true()
     )
+    is_admin: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=expression.false(),
+    )
     bills: Mapped[list[Bill]] = relationship("Bill", back_populates="user")
     product_index_aliases: Mapped[list[ProductIndexAlias]] = relationship(
         "ProductIndexAlias", back_populates="user"

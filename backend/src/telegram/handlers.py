@@ -67,8 +67,14 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 async def login_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """
     Handle /login command using Magic Link.
+    The link is sent only in a private chat, never into a group.
     """
     if not update.message or not update.effective_user:
+        return
+    if update.effective_chat is None or update.effective_chat.type != "private":
+        await update.message.reply_text(
+            "Link logowania wyślę tylko w rozmowie prywatnej."
+        )
         return
 
     user = get_user()

@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.main import get_session
@@ -44,7 +44,7 @@ async def get_telegram_messages(
     List all telegram messages.
     Requires authentication.
     """
-    return await service.get_all(skip=skip, limit=limit)
+    return await service.list_for_user(user.id, skip, limit)
 
 
 @router.get(
@@ -60,7 +60,10 @@ async def get_telegram_message(
     Get telegram message by ID.
     Requires authentication.
     """
-    return await service.get_by_id(message_id)
+    message = await service.get_by_id(message_id)
+    if message.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu")
+    return message
 
 
 @router.post(
@@ -76,7 +79,7 @@ async def create_telegram_message(
     Create a new telegram message.
     Requires authentication.
     """
-    return await service.create(data)
+    return await service.create(data.model_copy(update={"user_id": user.id}))
 
 
 @router.patch(
@@ -95,6 +98,11 @@ async def update_telegram_message(
     Update a telegram message.
     Requires authentication.
     """
+    message = await service.get_by_id(message_id)
+    if message.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu")
+    if data.user_id is not None and data.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu")
     return await service.update(message_id, data)
 
 
@@ -110,5 +118,8 @@ async def delete_telegram_message(
     Delete a telegram message.
     Requires authentication.
     """
+    message = await service.get_by_id(message_id)
+    if message.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu")
     await service.delete(message_id)
     return None

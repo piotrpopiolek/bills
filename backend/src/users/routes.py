@@ -1,19 +1,11 @@
-from typing import Annotated, Any
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.main import get_session
 from src.deps import CurrentUser
-from src.users.models import User
-from src.users.schemas import (
-    UsageStats,
-    UserCreate,
-    UserListResponse,
-    UserResponse,
-    UserUpdate,
-    UserWithUsageResponse,
-)
+from src.users.schemas import UsageStats, UserWithUsageResponse
 from src.users.services import UserService
 
 router = APIRouter()
@@ -69,82 +61,3 @@ async def get_current_user_profile(
         updated_at=current_user.updated_at,
         usage=UsageStats(**usage_data),
     )
-
-
-@router.get(
-    "",
-    response_model=UserListResponse,
-    status_code=status.HTTP_200_OK,
-    summary="List all users",
-)
-async def get_users(
-    user: CurrentUser,
-    service: ServiceDependency,
-    skip: int = Query(0, ge=0, description="Number of items to skip"),
-    limit: int = Query(100, ge=1, le=100, description="Max number of items to return"),
-) -> dict[str, Any]:
-    """
-    List all users.
-    Requires authentication.
-    """
-    return await service.get_all(skip=skip, limit=limit)
-
-
-@router.get(
-    "/{user_id}",
-    response_model=UserResponse,
-    status_code=status.HTTP_200_OK,
-    summary="Get user by ID",
-)
-async def get_user(user_id: int, user: CurrentUser, service: ServiceDependency) -> User:
-    """
-    Get user by ID.
-    Requires authentication.
-    """
-    return await service.get_by_id(user_id)
-
-
-@router.post(
-    "/",
-    response_model=UserResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Create a new user",
-)
-async def create_user(
-    data: UserCreate, user: CurrentUser, service: ServiceDependency
-) -> User:
-    """
-    Create a new user.
-    Requires authentication.
-    """
-    return await service.create(data)
-
-
-@router.patch(
-    "/{user_id}",
-    response_model=UserResponse,
-    status_code=status.HTTP_200_OK,
-    summary="Update a user",
-)
-async def update_user(
-    user_id: int, data: UserUpdate, user: CurrentUser, service: ServiceDependency
-) -> User:
-    """
-    Update a user.
-    Requires authentication.
-    """
-    return await service.update(user_id, data)
-
-
-@router.delete(
-    "/{user_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a user"
-)
-async def delete_user(
-    user_id: int, user: CurrentUser, service: ServiceDependency
-) -> None:
-    """
-    Delete a user.
-    Requires authentication.
-    """
-    await service.delete(user_id)
-    return None

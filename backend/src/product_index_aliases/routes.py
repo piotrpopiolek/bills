@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.main import get_session
-from src.deps import CurrentUser
+from src.deps import AdminUser, CurrentUser
 from src.product_index_aliases.models import ProductIndexAlias
 from src.product_index_aliases.schemas import (
     ProductIndexAliasCreate,
@@ -70,7 +70,7 @@ async def get_product_index_alias(
     summary="Create a new product index alias",
 )
 async def create_product_index_alias(
-    data: ProductIndexAliasCreate, user: CurrentUser, service: ServiceDependency
+    data: ProductIndexAliasCreate, admin: AdminUser, service: ServiceDependency
 ) -> ProductIndexAlias:
     """
     Create a new product index alias.
@@ -88,7 +88,7 @@ async def create_product_index_alias(
 async def update_product_index_alias(
     alias_id: int,
     data: ProductIndexAliasUpdate,
-    user: CurrentUser,
+    admin: AdminUser,
     service: ServiceDependency,
 ) -> ProductIndexAlias:
     """
@@ -104,7 +104,7 @@ async def update_product_index_alias(
     summary="Delete a product index alias",
 )
 async def delete_product_index_alias(
-    alias_id: int, user: CurrentUser, service: ServiceDependency
+    alias_id: int, admin: AdminUser, service: ServiceDependency
 ) -> None:
     """
     Delete a product index alias.

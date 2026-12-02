@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.main import get_session
-from src.deps import CurrentUser
+from src.deps import AdminUser, CurrentUser
 from src.product_candidates.models import ProductCandidate
 from src.product_candidates.schemas import (
     ProductCandidateCreate,
@@ -77,7 +77,7 @@ async def get_product_candidate(
     summary="Create a new product candidate",
 )
 async def create_product_candidate(
-    data: ProductCandidateCreate, user: CurrentUser, service: ServiceDependency
+    data: ProductCandidateCreate, admin: AdminUser, service: ServiceDependency
 ) -> ProductCandidate:
     """
     Create a new product candidate.
@@ -95,7 +95,7 @@ async def create_product_candidate(
 async def update_product_candidate(
     product_candidate_id: int,
     data: ProductCandidateUpdate,
-    user: CurrentUser,
+    admin: AdminUser,
     service: ServiceDependency,
 ) -> ProductCandidate:
     """
@@ -111,7 +111,7 @@ async def update_product_candidate(
     summary="Delete a product candidate",
 )
 async def delete_product_candidate(
-    product_candidate_id: int, user: CurrentUser, service: ServiceDependency
+    product_candidate_id: int, admin: AdminUser, service: ServiceDependency
 ) -> None:
     """
     Delete a product candidate.

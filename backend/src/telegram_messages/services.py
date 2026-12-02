@@ -1,4 +1,6 @@
-from sqlalchemy import select
+from typing import Any
+
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -86,6 +88,27 @@ class TelegramMessageService(
             raise e
 
         return new_message
+
+    async def list_for_user(self, user_id: int, skip: int, limit: int) -> dict[str, Any]:
+        """Messages belonging to one account. Login links stay with their owner."""
+        where = TelegramMessage.user_id == user_id
+        total = await self.session.scalar(
+            select(func.count()).select_from(TelegramMessage).where(where)
+        )
+        rows = await self.session.scalars(
+            select(TelegramMessage)
+            .where(where)
+            .order_by(TelegramMessage.id)
+            .offset(skip)
+            .limit(limit)
+        )
+        items = list(rows.all())
+        return {
+            "items": items,
+            "total": total or 0,
+            "skip": skip,
+            "limit": limit,
+        }
 
     async def update(
         self, message_id: int, data: TelegramMessageUpdate

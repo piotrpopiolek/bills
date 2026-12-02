@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.main import get_session
-from src.deps import CurrentUser
+from src.deps import AdminUser, CurrentUser
 from src.shops.models import Shop
 from src.shops.schemas import ShopCreate, ShopListResponse, ShopResponse, ShopUpdate
 from src.shops.services import ShopService
@@ -61,7 +61,7 @@ async def get_shop(shop_id: int, user: CurrentUser, service: ServiceDependency) 
     summary="Create a new shop",
 )
 async def create_shop(
-    data: ShopCreate, user: CurrentUser, service: ServiceDependency
+    data: ShopCreate, admin: AdminUser, service: ServiceDependency
 ) -> Shop:
     """
     Create a new shop.
@@ -77,7 +77,7 @@ async def create_shop(
     summary="Update a shop",
 )
 async def update_shop(
-    shop_id: int, data: ShopUpdate, user: CurrentUser, service: ServiceDependency
+    shop_id: int, data: ShopUpdate, admin: AdminUser, service: ServiceDependency
 ) -> Shop:
     """
     Update a shop.
@@ -90,7 +90,7 @@ async def update_shop(
     "/{shop_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a shop"
 )
 async def delete_shop(
-    shop_id: int, user: CurrentUser, service: ServiceDependency
+    shop_id: int, admin: AdminUser, service: ServiceDependency
 ) -> None:
     """
     Delete a shop.

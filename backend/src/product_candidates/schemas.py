@@ -102,6 +102,16 @@ class ProductCandidateUpdate(AppBaseModel, ProductCandidateValidationMixin):
     status: str | None = Field(None, description="Status of the product candidate")
 
 
+class CandidateCategoryName(AppBaseModel):
+    id: int = Field(..., gt=0)
+    name: str
+
+
+class CandidateProductName(AppBaseModel):
+    id: int = Field(..., gt=0)
+    name: str
+
+
 # --- RESPONSE SCHEMAS ---
 class ProductCandidateResponse(ProductCandidateBase):
     """Schema for product candidate response."""
@@ -109,6 +119,8 @@ class ProductCandidateResponse(ProductCandidateBase):
     id: int = Field(..., gt=0, description="Product candidate ID")
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
+    category: CandidateCategoryName | None = None
+    product_index: CandidateProductName | None = None
 
 
 class ProductCandidateListResponse(PaginatedResponse[ProductCandidateResponse]):
