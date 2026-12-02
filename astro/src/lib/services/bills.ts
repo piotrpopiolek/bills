@@ -175,11 +175,15 @@ export interface ItemWrite {
   quantity?: number;
   unit_price?: number;
   total_price?: number;
+  category_id?: number | null;
 }
+
+export type ItemCreate = Required<Omit<ItemWrite, 'category_id'>> &
+  Pick<ItemWrite, 'category_id'>;
 
 export const createBillItem = async (
   billId: number,
-  item: Required<ItemWrite>,
+  item: ItemCreate,
 ): Promise<BillItemResponse> => {
   const response = await apiFetch(`/api/bills/${billId}/items`, {
     method: 'POST',

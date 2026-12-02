@@ -12,13 +12,15 @@ const ItemPatchSchema = z
     quantity: z.coerce.number().positive().optional(),
     unit_price: z.coerce.number().min(0).optional(),
     total_price: z.coerce.number().min(0).optional(),
+    category_id: z.number().int().positive().nullable().optional(),
   })
   .refine(
     (value) =>
       value.name !== undefined ||
       value.quantity !== undefined ||
       value.unit_price !== undefined ||
-      value.total_price !== undefined,
+      value.total_price !== undefined ||
+      value.category_id !== undefined,
     { message: 'Brak zmian' },
   );
 

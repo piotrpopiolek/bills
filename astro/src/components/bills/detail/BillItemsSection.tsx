@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import type { BillItemResponse } from '@/types';
+import type { BillItemResponse, CategoryResponse } from '@/types';
 import { BillItemsTable } from './BillItemsTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useCategories } from '@/components/hooks/useCategories';
 import { sumDifference } from '@/lib/bills/sum-difference';
-import type { ItemWrite } from '@/lib/services/bills';
+import type { ItemCreate, ItemWrite } from '@/lib/services/bills';
 
 interface BillItemsSectionProps {
   items: BillItemResponse[];
@@ -16,7 +17,7 @@ interface BillItemsSectionProps {
   totalAmount: number | string | null;
   onPageChange: (skip: number) => void;
   onSaveItem: (itemId: number, patch: ItemWrite) => Promise<void>;
-  onCreateItem: (item: Required<ItemWrite>) => Promise<void>;
+  onCreateItem: (item: ItemCreate) => Promise<void>;
   onDeleteItem: (itemId: number) => Promise<void>;
 }
 
@@ -33,9 +34,23 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
   onCreateItem,
   onDeleteItem,
 }) => {
-  const [draft, setDraft] = useState({ name: '', quantity: '1', unitPrice: '', totalPrice: '' });
+  const [draft, setDraft] = useState({
+    name: '',
+    quantity: '1',
+    unitPrice: '',
+    totalPrice: '',
+    categoryId: '',
+  });
   const [editing, setEditing] = useState<BillItemResponse | null>(null);
-  const [editDraft, setEditDraft] = useState({ name: '', quantity: '', unitPrice: '', totalPrice: '' });
+  const [editDraft, setEditDraft] = useState({
+    name: '',
+    quantity: '',
+    unitPrice: '',
+    totalPrice: '',
+    categoryId: '',
+  });
+  const { data: categories } = useCategories(0, 100);
+  const categoryOptions = useMemo(() => flattenCategories(categories), [categories]);
   const [formError, setFormError] = useState<string | null>(null);
   const parsedItemsSum = useMemo(() => {
     if (itemsSum === null || itemsSum === undefined) {
@@ -75,6 +90,7 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
       quantity: item.quantity,
       unitPrice: item.unit_price,
       totalPrice: item.total_price,
+      categoryId: item.category_id ? String(item.category_id) : '',
     });
     setFormError(null);
   };
@@ -88,7 +104,7 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
       </div>
 
       <form
-        className="grid gap-2 md:grid-cols-5"
+        className="grid gap-2 md:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault();
           setFormError(null);
@@ -97,8 +113,9 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
             quantity: Number(draft.quantity),
             unit_price: Number(draft.unitPrice),
             total_price: Number(draft.totalPrice),
+            category_id: draft.categoryId ? Number(draft.categoryId) : null,
           }).then(() => {
-            setDraft({ name: '', quantity: '1', unitPrice: '', totalPrice: '' });
+            setDraft({ name: '', quantity: '1', unitPrice: '', totalPrice: '', categoryId: '' });
           }).catch((error: unknown) => {
             setFormError(error instanceof Error ? error.message : 'Nie udało się dodać pozycji');
           });
@@ -134,12 +151,18 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
           onChange={(event) => setDraft({ ...draft, totalPrice: event.target.value })}
           required
         />
+        <CategorySelect
+          label="Kategoria nowej pozycji"
+          value={draft.categoryId}
+          options={categoryOptions}
+          onChange={(categoryId) => setDraft({ ...draft, categoryId })}
+        />
         <Button type="submit">Dodaj pozycję</Button>
       </form>
 
       {editing && (
         <form
-          className="grid gap-2 md:grid-cols-5"
+          className="grid gap-2 md:grid-cols-3"
           onSubmit={(event) => {
             event.preventDefault();
             setFormError(null);
@@ -148,6 +171,7 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
               quantity: Number(editDraft.quantity),
               unit_price: Number(editDraft.unitPrice),
               total_price: Number(editDraft.totalPrice),
+              category_id: editDraft.categoryId ? Number(editDraft.categoryId) : null,
             }).then(() => setEditing(null)).catch((error: unknown) => {
               setFormError(error instanceof Error ? error.message : 'Nie udało się zapisać pozycji');
             });
@@ -176,6 +200,12 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
             value={editDraft.totalPrice}
             onChange={(event) => setEditDraft({ ...editDraft, totalPrice: event.target.value })}
             required
+          />
+          <CategorySelect
+            label="Kategoria pozycji"
+            value={editDraft.categoryId}
+            options={categoryOptions}
+            onChange={(categoryId) => setEditDraft({ ...editDraft, categoryId })}
           />
           <Button type="submit">Zapisz pozycję</Button>
         </form>
@@ -244,3 +274,41 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
     </div>
   );
 };
+
+function flattenCategories(
+  nodes: CategoryResponse[],
+  prefix = '',
+): Array<{ id: number; name: string }> {
+  return nodes.flatMap((node) => {
+    const name = prefix ? `${prefix} / ${node.name}` : node.name;
+    return [{ id: node.id, name }, ...flattenCategories(node.children ?? [], name)];
+  });
+}
+
+function CategorySelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: Array<{ id: number; name: string }>;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <select
+      aria-label={label}
+      className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      <option value="">Bez kategorii</option>
+      {options.map((option) => (
+        <option key={option.id} value={option.id}>
+          {option.name}
+        </option>
+      ))}
+    </select>
+  );
+}

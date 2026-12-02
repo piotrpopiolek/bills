@@ -123,6 +123,7 @@ class UserItemWrite(AppBaseModel):
     total_price: Annotated[Decimal, BeforeValidator(json_decimal)] | None = Field(
         None, ge=0
     )
+    category_id: int | None = Field(None, gt=0)
 
 
 class UserItemCreate(AppBaseModel):
@@ -130,6 +131,7 @@ class UserItemCreate(AppBaseModel):
     quantity: Annotated[Decimal, BeforeValidator(json_decimal)] = Field(..., gt=0)
     unit_price: Annotated[Decimal, BeforeValidator(json_decimal)] = Field(..., ge=0)
     total_price: Annotated[Decimal, BeforeValidator(json_decimal)] = Field(..., ge=0)
+    category_id: int | None = Field(None, gt=0)
 
 
 class BillItemUpdate(AppBaseModel, BillItemValidationMixin):

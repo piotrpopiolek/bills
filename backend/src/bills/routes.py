@@ -110,6 +110,7 @@ async def add_bill_item(
         quantity=data.quantity,
         unit_price=data.unit_price,
         total_price=data.total_price,
+        category_id=data.category_id,
     )
 
 
@@ -133,6 +134,8 @@ async def correct_bill_item(
         quantity=data.quantity,
         unit_price=data.unit_price,
         total_price=data.total_price,
+        category_id=data.category_id,
+        set_category="category_id" in data.model_fields_set,
     )
 
 

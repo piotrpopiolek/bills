@@ -11,6 +11,7 @@ from src.bill_items.models import BillItem, VerificationSource
 from src.bill_items.schemas import BillItemCreate, BillItemResponse, BillItemUpdate
 from src.bill_items.services import BillItemService
 from src.bills.models import Bill
+from src.categories.models import Category
 from src.common.exceptions import BillAccessDeniedError, ResourceNotFoundError
 from src.config import settings
 from src.product_candidates.models import ProductCandidate
@@ -63,6 +64,8 @@ class ReceiptCorrection:
         quantity: Decimal | None,
         unit_price: Decimal | None,
         total_price: Decimal | None,
+        category_id: int | None = None,
+        set_category: bool = False,
     ) -> BillItemResponse:
         item = await self._owned_item(bill_id, item_id, user_id)
         update = BillItemUpdate(
@@ -75,12 +78,22 @@ class ReceiptCorrection:
             update = update.model_copy(update={"unit_price": unit_price})
         if total_price is not None:
             update = update.model_copy(update={"total_price": total_price})
+        if set_category:
+            if category_id is not None:
+                await self._require_category(category_id)
+            update = update.model_copy(update={"category_id": category_id})
         try:
+            chosen_category = category_id if set_category else item.category_id
+            placed_candidate: int | None = getattr(item, "candidate_id", None)
             if name is not None and names_differ(displayed_name(item), name):
-                index_id, candidate_id = await self._place_name(item, user_id, name)
-                update = update.model_copy(
-                    update={"index_id": index_id, "candidate_id": candidate_id}
+                index_id, placed_candidate = await self._place_name(
+                    item, user_id, name, category_id=chosen_category
                 )
+                update = update.model_copy(
+                    update={"index_id": index_id, "candidate_id": placed_candidate}
+                )
+            if set_category and placed_candidate is not None:
+                await self._set_candidate_category(placed_candidate, category_id)
             saved = await self.items.update(item_id, update, user_id, commit=False)
             await self.session.commit()
         except Exception:
@@ -97,9 +110,12 @@ class ReceiptCorrection:
         quantity: Decimal,
         unit_price: Decimal,
         total_price: Decimal,
+        category_id: int | None = None,
     ) -> BillItemResponse:
         await self._owned_bill(bill_id, user_id)
         cleaned = name.strip()
+        if category_id is not None:
+            await self._require_category(category_id)
         try:
             holder = BillItem(
                 bill_id=bill_id,
@@ -109,8 +125,11 @@ class ReceiptCorrection:
                 original_text=cleaned,
                 is_verified=True,
                 verification_source=VerificationSource.USER,
+                category_id=category_id,
             )
-            index_id, candidate_id = await self._place_name(holder, user_id, cleaned)
+            index_id, candidate_id = await self._place_name(
+                holder, user_id, cleaned, category_id=category_id
+            )
             created = await self.items.create(
                 BillItemCreate(
                     quantity=quantity,
@@ -121,6 +140,7 @@ class ReceiptCorrection:
                     bill_id=bill_id,
                     index_id=index_id,
                     candidate_id=candidate_id,
+                    category_id=category_id,
                     original_text=cleaned,
                 ),
                 commit=False,
@@ -137,7 +157,12 @@ class ReceiptCorrection:
         await self.session.commit()
 
     async def _place_name(
-        self, item: BillItem, user_id: int, name: str
+        self,
+        item: BillItem,
+        user_id: int,
+        name: str,
+        *,
+        category_id: int | None,
     ) -> tuple[int | None, int | None]:
         """Return the catalog id or the pending candidate id. Embedding waits for the product."""
         normalized = normalize_product_name(name)
@@ -147,7 +172,7 @@ class ReceiptCorrection:
         if product is not None:
             await self._alias_ocr(item, user_id, product.id, product.name)
             return product.id, None
-        candidate = await self._grow_candidate(normalized, item.category_id)
+        candidate = await self._grow_candidate(normalized, category_id)
         if candidate.user_confirmations >= settings.PRODUCT_INDEX_ACCEPTANCE_THRESHOLD:
             promoted = await self._promote(candidate, item, user_id)
             return promoted.id, None
@@ -181,7 +206,7 @@ class ReceiptCorrection:
             self.session.add(candidate)
         else:
             candidate.user_confirmations += 1
-            if candidate.category_id is None and category_id is not None:
+            if category_id is not None:
                 candidate.category_id = category_id
         await self.session.flush()
         return candidate
@@ -224,6 +249,19 @@ class ReceiptCorrection:
             user_id=user_id,
             commit=False,
         )
+
+    async def _require_category(self, category_id: int) -> None:
+        category = await self.session.get(Category, category_id)
+        if category is None:
+            raise ResourceNotFoundError("Category", category_id)
+
+    async def _set_candidate_category(
+        self, candidate_id: int, category_id: int | None
+    ) -> None:
+        candidate = await self.session.get(ProductCandidate, candidate_id)
+        if candidate is None or candidate.status != "pending":
+            return
+        candidate.category_id = category_id
 
     async def _owned_bill(self, bill_id: int, user_id: int) -> Bill:
         bill = await self.session.get(Bill, bill_id)

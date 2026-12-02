@@ -76,6 +76,58 @@ async def test_price_and_quantity_do_not_open_the_catalog() -> None:
     assert written.is_verified is True
 
 
+async def test_category_change_does_not_open_the_catalog() -> None:
+    correction = ReceiptCorrection(_Session())  # type: ignore[arg-type]
+    catalog: list[object] = []
+    seen: dict[str, BillItemUpdate] = {}
+
+    async def owned_item(
+        _bill_id: int, _item_id: int, _user_id: int
+    ) -> SimpleNamespace:
+        return SimpleNamespace(
+            bill_id=1,
+            category_id=2,
+            candidate_id=None,
+            original_text="MLEKO UHT",
+            index=SimpleNamespace(name="Mleko"),
+        )
+
+    async def require_category(_category_id: int) -> None:
+        return None
+
+    async def update(
+        _item_id: int,
+        data: BillItemUpdate,
+        _user_id: int,
+        *,
+        commit: bool = True,
+    ) -> str:
+        del commit
+        seen["data"] = data
+        return "saved"
+
+    correction._owned_item = owned_item  # type: ignore[method-assign]
+    correction._require_category = require_category  # type: ignore[method-assign]
+    correction.items.update = update  # type: ignore[method-assign]
+
+    await correction.save_item(
+        bill_id=1,
+        item_id=9,
+        user_id=4,
+        name=None,
+        quantity=None,
+        unit_price=None,
+        total_price=None,
+        category_id=5,
+        set_category=True,
+    )
+
+    assert catalog == []
+    written = seen["data"]
+    assert written.category_id == 5
+    assert written.index_id is None
+
+
 async def test_letter_case_and_spacing_do_not_open_the_catalog() -> None:
     correction = ReceiptCorrection(_Session())  # type: ignore[arg-type]
     catalog: list[object] = []

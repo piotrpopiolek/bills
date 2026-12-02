@@ -21,6 +21,7 @@ const ItemCreateSchema = z.object({
   quantity: z.coerce.number().positive(),
   unit_price: z.coerce.number().min(0),
   total_price: z.coerce.number().min(0),
+  category_id: z.number().int().positive().nullable().optional(),
 });
 
 export const POST: APIRoute = async ({ params, request, cookies }) => {
