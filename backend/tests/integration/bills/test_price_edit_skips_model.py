@@ -48,7 +48,9 @@ async def test_price_and_quantity_skip_the_model(
         total_price=Decimal("7.00"),
     )
 
+    await db_session.refresh(bill)
     await db_session.refresh(item)
+    assert bill.status == ProcessingStatus.TO_VERIFY
     assert item.quantity == Decimal("2")
     assert item.unit_price == Decimal("3.50")
     assert item.total_price == Decimal("7.00")

@@ -10,6 +10,7 @@ from src.ai.usage import ModelUsage
 from src.bill_items.models import BillItem, VerificationSource
 from src.bill_items.schemas import BillItemCreate, BillItemResponse, BillItemUpdate
 from src.bill_items.services import BillItemService
+from src.bills.acceptance import sync_bill_acceptance
 from src.bills.models import Bill
 from src.categories.models import Category
 from src.common.exceptions import BillAccessDeniedError, ResourceNotFoundError
@@ -95,7 +96,7 @@ class ReceiptCorrection:
             if set_category and placed_candidate is not None:
                 await self._set_candidate_category(placed_candidate, category_id)
             saved = await self.items.update(item_id, update, user_id, commit=False)
-            await self.session.commit()
+            await self._commit_acceptance(bill_id)
         except Exception:
             await self.session.rollback()
             raise
@@ -145,7 +146,7 @@ class ReceiptCorrection:
                 ),
                 commit=False,
             )
-            await self.session.commit()
+            await self._commit_acceptance(bill_id)
         except Exception:
             await self.session.rollback()
             raise
@@ -154,6 +155,10 @@ class ReceiptCorrection:
     async def delete_item(self, *, bill_id: int, item_id: int, user_id: int) -> None:
         item = await self._owned_item(bill_id, item_id, user_id)
         await self.session.delete(item)
+        await self._commit_acceptance(bill_id)
+
+    async def _commit_acceptance(self, bill_id: int) -> None:
+        await sync_bill_acceptance(self.session, bill_id)
         await self.session.commit()
 
     async def _place_name(

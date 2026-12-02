@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.bills.correction import ReceiptCorrection, alias_for_rename, names_differ
+from src.bills.models import ProcessingStatus
 
 
 def test_same_name_does_not_write_an_alias() -> None:
@@ -27,7 +28,12 @@ class _Session:
         self.rollbacks = 0
 
     async def get(self, _model: object, _key: int) -> SimpleNamespace:
-        return SimpleNamespace(user_id=4, shop_id=2)
+        return SimpleNamespace(
+            user_id=4,
+            shop_id=2,
+            status=ProcessingStatus.PENDING,
+            total_amount=None,
+        )
 
     async def scalar(self, _stmt: object) -> SimpleNamespace:
         return SimpleNamespace(

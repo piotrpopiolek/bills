@@ -6,9 +6,13 @@ from types import SimpleNamespace
 from src.bill_items.models import VerificationSource
 from src.bill_items.schemas import BillItemUpdate
 from src.bills.correction import ReceiptCorrection
+from src.bills.models import ProcessingStatus
 
 
 class _Session:
+    async def get(self, _model: object, _key: int) -> SimpleNamespace:
+        return SimpleNamespace(status=ProcessingStatus.PENDING, total_amount=None)
+
     async def commit(self) -> None:
         return None
 

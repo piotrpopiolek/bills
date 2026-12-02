@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from src.bill_items.models import BillItem
+from src.bills.acceptance import sync_bill_acceptance
 from src.bills.models import Bill
 from src.bills.schemas import BillCreate, BillResponse, BillUpdate
 from src.common.exceptions import BillAccessDeniedError, ResourceNotFoundError
@@ -145,6 +146,9 @@ class BillService(AppService[Bill, BillCreate, BillUpdate]):
         # Apply updates
         for key, value in update_data.items():
             setattr(bill, key, value)
+
+        if "total_amount" in update_data:
+            await sync_bill_acceptance(self.session, bill.id)
 
         try:
             await self.session.commit()

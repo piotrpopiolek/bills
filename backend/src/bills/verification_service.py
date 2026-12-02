@@ -15,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.bill_items.models import BillItem
 from src.bill_items.schemas import BillItemResponse, BillItemUpdate
 from src.bill_items.services import BillItemService
-from src.bills.models import Bill, ProcessingStatus
-from src.bills.schemas import BillUpdate
+from src.bills.acceptance import sync_bill_acceptance
+from src.bills.models import Bill
 from src.bills.services import BillService
 from src.common.exceptions import BillAccessDeniedError, ResourceNotFoundError
 from src.product_learning.service import ProductLearningService
@@ -262,7 +262,8 @@ class BillVerificationService:
 
     async def finalize_verification(self, bill_id: int, user_id: int) -> Bill:
         """
-        Finalizuje weryfikację - aktualizuje status Bill na COMPLETED.
+        Finalizuje weryfikację. Rachunek przechodzi na completed, gdy suma pozycji
+        zgadza się z kwotą. W przeciwnym razie zostaje do weryfikacji.
 
         Args:
             bill_id: ID rachunku
@@ -286,20 +287,17 @@ class BillVerificationService:
                 "not all items have been verified"
             )
 
-        # Aktualizuj status na COMPLETED
-        update_data = BillUpdate(status=ProcessingStatus.COMPLETED)
-        await self.bill_service.update(
-            bill_id=bill_id, data=update_data, user_id=user_id
-        )
-
-        # Pobierz zaktualizowany obiekt Bill (nie Response)
-        stmt = select(Bill).where(Bill.id == bill_id)
-        result = await self.session.execute(stmt)
-        updated_bill = result.scalar_one()
+        await sync_bill_acceptance(self.session, bill_id)
+        await self.session.commit()
+        updated_bill = await self.session.get(Bill, bill_id)
+        if updated_bill is None:
+            raise ResourceNotFoundError("Bill", bill_id)
 
         logger.info(
-            f"Finalized verification for bill_id={bill_id}, user_id={user_id}. "
-            f"Status updated to COMPLETED"
+            "Finalized verification for bill_id=%s, user_id=%s, status=%s",
+            bill_id,
+            user_id,
+            updated_bill.status.value,
         )
 
         return updated_bill

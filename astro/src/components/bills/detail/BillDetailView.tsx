@@ -177,6 +177,7 @@ export const BillDetailView: React.FC<BillDetailViewProps> = ({ billId }) => {
         onPageChange={setItemSkip}
         onCreateItem={async (item) => {
           await createBillItem(bill.id, item);
+          await refetchBill();
           const nextTotal = itemTotal + 1;
           const lastSkip =
             nextTotal <= 0
@@ -190,10 +191,11 @@ export const BillDetailView: React.FC<BillDetailViewProps> = ({ billId }) => {
         }}
         onSaveItem={async (itemId, patch) => {
           await updateBillItem(bill.id, itemId, patch);
-          await refetchItems();
+          await Promise.all([refetchBill(), refetchItems()]);
         }}
         onDeleteItem={async (itemId) => {
           await deleteBillItem(bill.id, itemId);
+          await refetchBill();
           const remaining = itemTotal - 1;
           const maxSkip =
             remaining <= 0 ? 0 : Math.floor((remaining - 1) / itemLimit) * itemLimit;

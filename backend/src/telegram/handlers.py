@@ -798,6 +798,20 @@ async def start_bill_verification(
             )
 
 
+def verification_finished_text(bill_id: int, status: ProcessingStatus) -> str:
+    """Tell the person whether the receipt closed or stayed open on the sum."""
+    if status == ProcessingStatus.COMPLETED:
+        return (
+            "✅ Weryfikacja zakończona!\n\n"
+            "Wszystkie pozycje zostały zweryfikowane.\n"
+            f"Rachunek ID: {bill_id} został oznaczony jako ukończony."
+        )
+    return (
+        "Pozycje są zaakceptowane, ale suma pozycji nie zgadza się z kwotą rachunku.\n\n"
+        f"Rachunek ID: {bill_id} zostaje do weryfikacji."
+    )
+
+
 async def handle_item_verification_callback(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
@@ -948,15 +962,13 @@ async def handle_item_verification_callback(
                     bill_id, user_id
                 ):
                     # Finalizuj weryfikację
-                    await verification_service.finalize_verification(bill_id, user_id)
+                    finished = await verification_service.finalize_verification(
+                        bill_id, user_id
+                    )
 
                     await context.bot.send_message(
                         chat_id=_chat_id(update),
-                        text=(
-                            "✅ Weryfikacja zakończona!\n\n"
-                            f"Wszystkie pozycje zostały zweryfikowane.\n"
-                            f"Rachunek ID: {bill_id} został oznaczony jako ukończony."
-                        ),
+                        text=verification_finished_text(bill_id, finished.status),
                     )
 
                     # Wyczyść stan weryfikacji
@@ -1094,17 +1106,13 @@ async def handle_item_edit_text(
                         bill_id, user_id
                     ):
                         # Finalizuj weryfikację
-                        await verification_service.finalize_verification(
+                        finished = await verification_service.finalize_verification(
                             bill_id, user_id
                         )
 
                         await context.bot.send_message(
                             chat_id=_chat_id(update),
-                            text=(
-                                "✅ Weryfikacja zakończona!\n\n"
-                                f"Wszystkie pozycje zostały zweryfikowane.\n"
-                                f"Rachunek ID: {bill_id} został oznaczony jako ukończony."
-                            ),
+                            text=verification_finished_text(bill_id, finished.status),
                         )
 
                         # Wyczyść stan weryfikacji
