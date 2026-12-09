@@ -49,10 +49,12 @@ async def test_user_discount_correction_closes_bill_139_shape(
     db_session.add_all([butter, rest])
     await db_session.commit()
     await db_session.refresh(butter)
+    bill_id = bill.id
+    butter_id = butter.id
 
     headers = {"Authorization": f"Bearer {access_token_for(db_session, user)}"}
     response = await api_client.patch(
-        f"/api/bills/{bill.id}/items/{butter.id}",
+        f"/api/bills/{bill_id}/items/{butter_id}",
         headers=headers,
         json={"discount_amount": 3.0, "total_price": 8.98},
     )
@@ -64,6 +66,6 @@ async def test_user_discount_correction_closes_bill_139_shape(
     assert embedder.calls == []
 
     db_session.expire_all()
-    updated_bill = await db_session.get(Bill, bill.id)
+    updated_bill = await db_session.get(Bill, bill_id)
     assert updated_bill is not None
     assert updated_bill.status == ProcessingStatus.COMPLETED
