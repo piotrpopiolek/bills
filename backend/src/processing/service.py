@@ -21,6 +21,7 @@ from src.ai.usage import CallOutcome, ModelUsage, take_unused_prepaid, use_prepa
 from src.bill_items.models import VerificationSource
 from src.bill_items.schemas import BillItemCreate
 from src.bill_items.services import BillItemService
+from src.bills.acceptance import receipt_is_accepted
 from src.bills.models import Bill, ProcessingStatus
 from src.bills.schemas import BillUpdate
 from src.bills.services import BillService
@@ -199,10 +200,20 @@ class BillsProcessorService:
             saved_count = await self._create_bill_items(bill_id, normalized_items)
 
             # Step 8: Determine final status based on validation.
-            # A 5–20% sum mismatch is already flagged on the OCR payload.
-            # A missing line, including one that failed to save, is not a finished receipt.
+            # Keep the OCR closing rule aligned with sync_bill_acceptance:
+            # every saved line must be confident and the line totals must match SUMA PLN.
+            items_sum = sum(
+                (item.total_price for item in normalized_items), Decimal("0.00")
+            )
+            sums_match = receipt_is_accepted(
+                item_count=saved_count,
+                unverified_count=0,
+                items_sum=items_sum,
+                total_amount=ocr_data.total_amount,
+            )
             requires_verification = (
                 ocr_data.requires_verification
+                or not sums_match
                 or len(normalized_items) < len(ocr_data.items)
                 or saved_count < len(normalized_items)
                 or any(
@@ -480,12 +491,13 @@ class BillsProcessorService:
         quantity = ocr_item.quantity if ocr_item.quantity > 0 else Decimal("1")
         unit_price = ocr_item.unit_price
         if unit_price is None:
-            unit_price = ocr_item.total_price / quantity
+            unit_price = (ocr_item.total_price + ocr_item.discount_amount) / quantity
         return NormalizedItem(
             original_text=ocr_item.name,
             normalized_name=ocr_item.name,
             quantity=quantity,
             unit_price=unit_price,
+            discount_amount=ocr_item.discount_amount,
             total_price=ocr_item.total_price,
             category_id=None,
             product_index_id=None,
@@ -600,12 +612,14 @@ class BillsProcessorService:
                 f"{normalized_item.quantity}"
             )
 
-        # NormalizedItem już ma przeliczone ceny (unit_price, total_price)
-        # Jeśli unit_price jest None, obliczamy z total_price / quantity
+        # NormalizedItem już ma przeliczone ceny (unit_price, discount_amount, total_price)
+        # Jeśli unit_price jest None lub 0 przy niezerowej wartości przed rabatem,
+        # wyliczamy cenę regularną z (total_price + discount_amount) / quantity.
+        gross_total = normalized_item.total_price + normalized_item.discount_amount
         unit_price = normalized_item.unit_price
-        if unit_price is None or unit_price == 0:
+        if unit_price is None or (unit_price == 0 and gross_total > 0):
             if normalized_item.quantity > 0:
-                unit_price = normalized_item.total_price / normalized_item.quantity
+                unit_price = gross_total / normalized_item.quantity
             else:
                 raise ValueError(
                     f"Cannot calculate unit_price for item {normalized_item.original_text}: "
@@ -616,6 +630,7 @@ class BillsProcessorService:
             bill_id=bill_id,
             quantity=normalized_item.quantity,
             unit_price=unit_price,
+            discount_amount=normalized_item.discount_amount,
             total_price=normalized_item.total_price,
             original_text=normalized_item.original_text,
             confidence_score=Decimal(str(normalized_item.confidence_score)),

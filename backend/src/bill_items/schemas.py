@@ -64,12 +64,18 @@ class BillItemBase(AppBaseModel, BillItemValidationMixin):
 
     unit_price: Decimal = Field(
         ...,
-        description="Unit price of the item (required, must be non-negative, max 12 digits with 2 decimal places)",
+        description="Regular unit price before discount (required, non-negative, max 12 digits with 2 decimal places)",
+    )
+
+    discount_amount: Decimal = Field(
+        default=Decimal("0.00"),
+        ge=0,
+        description="Item-level discount deducted from quantity * unit_price (non-negative, default: 0.00)",
     )
 
     total_price: Decimal = Field(
         ...,
-        description="Total price of the item (required, must be non-negative, max 12 digits with 2 decimal places)",
+        description="Paid total price of the item after discount (required, non-negative, max 12 digits with 2 decimal places)",
     )
 
     is_verified: bool = Field(
@@ -120,6 +126,9 @@ class UserItemWrite(AppBaseModel):
     unit_price: Annotated[Decimal, BeforeValidator(json_decimal)] | None = Field(
         None, ge=0
     )
+    discount_amount: Annotated[Decimal, BeforeValidator(json_decimal)] | None = Field(
+        None, ge=0
+    )
     total_price: Annotated[Decimal, BeforeValidator(json_decimal)] | None = Field(
         None, ge=0
     )
@@ -130,6 +139,9 @@ class UserItemCreate(AppBaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     quantity: Annotated[Decimal, BeforeValidator(json_decimal)] = Field(..., gt=0)
     unit_price: Annotated[Decimal, BeforeValidator(json_decimal)] = Field(..., ge=0)
+    discount_amount: Annotated[Decimal, BeforeValidator(json_decimal)] = Field(
+        default=Decimal("0.00"), ge=0
+    )
     total_price: Annotated[Decimal, BeforeValidator(json_decimal)] = Field(..., ge=0)
     category_id: int | None = Field(None, gt=0)
 
@@ -138,6 +150,10 @@ class BillItemUpdate(AppBaseModel, BillItemValidationMixin):
     quantity: Decimal | None = Field(None, gt=0, description="Quantity of the item")
 
     unit_price: Decimal | None = Field(None, ge=0, description="Unit price of the item")
+
+    discount_amount: Decimal | None = Field(
+        None, ge=0, description="Item-level discount amount"
+    )
 
     total_price: Decimal | None = Field(
         None, ge=0, description="Total price of the item"

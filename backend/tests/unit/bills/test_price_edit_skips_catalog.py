@@ -66,15 +66,17 @@ async def test_price_and_quantity_do_not_open_the_catalog() -> None:
         user_id=4,
         name=None,
         quantity=Decimal("2"),
-        unit_price=Decimal("3.50"),
-        total_price=Decimal("7.00"),
+        unit_price=Decimal("5.99"),
+        discount_amount=Decimal("3.00"),
+        total_price=Decimal("8.98"),
     )
 
     assert catalog == []
     written = seen["data"]
     assert written.quantity == Decimal("2")
-    assert written.unit_price == Decimal("3.50")
-    assert written.total_price == Decimal("7.00")
+    assert written.unit_price == Decimal("5.99")
+    assert written.discount_amount == Decimal("3.00")
+    assert written.total_price == Decimal("8.98")
     assert written.index_id is None
     assert written.verification_source == VerificationSource.USER
     assert written.is_verified is True

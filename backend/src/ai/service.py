@@ -517,6 +517,7 @@ class AICategorizationService:
                 normalized_name=ocr_item.name,  # Pozostawiamy nazwę z OCR
                 quantity=ocr_item.quantity,
                 unit_price=ocr_item.unit_price or Decimal("0.0"),
+                discount_amount=ocr_item.discount_amount,
                 total_price=ocr_item.total_price,
                 category_id=fallback_category.id,
                 product_index_id=None,
@@ -582,6 +583,7 @@ class AICategorizationService:
             normalized_name=normalized_name,
             quantity=ocr_item.quantity,
             unit_price=ocr_item.unit_price or Decimal("0.0"),
+            discount_amount=ocr_item.discount_amount,
             total_price=ocr_item.total_price,
             category_id=category.id,
             product_index_id=product_index.id if product_index else None,

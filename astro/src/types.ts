@@ -161,6 +161,7 @@ export interface BillItemVerifyRequest {
   is_verified: boolean
   quantity?: number
   unit_price?: number
+  discount_amount?: number
   total_price?: number
   product_id?: number
   notes?: string
@@ -170,6 +171,7 @@ export interface BillItemResponse {
   id: number
   quantity: string
   unit_price: string
+  discount_amount: string
   total_price: string
   original_text: string | null
   confidence_score: string | null
@@ -341,6 +343,7 @@ export interface UpdateBillItemCommand {
   is_verified: boolean
   quantity?: number
   unit_price?: number
+  discount_amount?: number
   total_price?: number
   product_id?: number
   notes?: string

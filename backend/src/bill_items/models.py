@@ -41,8 +41,9 @@ class BillItem(Base):
     Attributes:
         id: Primary key (auto-incremented)
         quantity: Quantity of the item (not nullable, positive)
-        unit_price: Unit price of the item (not nullable, non-negative)
-        total_price: Total price of the item (not nullable, calculated from quantity and unit_price)
+        unit_price: Regular unit price before discount (not nullable, non-negative)
+        discount_amount: Item-level discount for the line (not nullable, non-negative, default 0.00)
+        total_price: Final amount paid for the item after discount (not nullable)
         is_verified: Manual verification status (not nullable, default false)
         verification_source: Source of verification (not nullable, default auto)
         bill_id: Foreign key to bill (not nullable, indexed)
@@ -59,6 +60,9 @@ class BillItem(Base):
     __table_args__ = (
         CheckConstraint("quantity > 0", name="check_quantity_positive"),
         CheckConstraint("unit_price >= 0", name="check_unit_price_non_negative"),
+        CheckConstraint(
+            "discount_amount >= 0", name="check_discount_amount_non_negative"
+        ),
         Index("idx_bill_items_bill_id", "bill_id"),
         Index("idx_bill_items_index_id", "index_id"),
         Index("idx_bill_items_candidate_id", "candidate_id"),
@@ -73,6 +77,13 @@ class BillItem(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     quantity: Mapped[Decimal] = mapped_column(Numeric(10, 4), nullable=False)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    discount_amount: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+        default=Decimal("0.00"),
+        server_default="0.00",
+        comment="Item-level discount deducted from quantity * unit_price",
+    )
     total_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     is_verified: Mapped[bool] = mapped_column(
         Boolean,

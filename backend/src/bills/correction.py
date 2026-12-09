@@ -65,6 +65,7 @@ class ReceiptCorrection:
         quantity: Decimal | None,
         unit_price: Decimal | None,
         total_price: Decimal | None,
+        discount_amount: Decimal | None = None,
         category_id: int | None = None,
         set_category: bool = False,
     ) -> BillItemResponse:
@@ -77,6 +78,8 @@ class ReceiptCorrection:
             update = update.model_copy(update={"quantity": quantity})
         if unit_price is not None:
             update = update.model_copy(update={"unit_price": unit_price})
+        if discount_amount is not None:
+            update = update.model_copy(update={"discount_amount": discount_amount})
         if total_price is not None:
             update = update.model_copy(update={"total_price": total_price})
         if set_category:
@@ -111,6 +114,7 @@ class ReceiptCorrection:
         quantity: Decimal,
         unit_price: Decimal,
         total_price: Decimal,
+        discount_amount: Decimal = Decimal("0.00"),
         category_id: int | None = None,
     ) -> BillItemResponse:
         await self._owned_bill(bill_id, user_id)
@@ -122,6 +126,7 @@ class ReceiptCorrection:
                 bill_id=bill_id,
                 quantity=quantity,
                 unit_price=unit_price,
+                discount_amount=discount_amount,
                 total_price=total_price,
                 original_text=cleaned,
                 is_verified=True,
@@ -135,6 +140,7 @@ class ReceiptCorrection:
                 BillItemCreate(
                     quantity=quantity,
                     unit_price=unit_price,
+                    discount_amount=discount_amount,
                     total_price=total_price,
                     is_verified=True,
                     verification_source=VerificationSource.USER,

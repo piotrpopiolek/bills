@@ -13,6 +13,7 @@ import { ConfidenceIndicator } from './ConfidenceIndicator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Check, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { formatDiscountAmount } from '@/lib/bills/item-pricing';
 import { cn } from '@/lib/utils';
 
 interface BillItemsTableProps {
@@ -68,6 +69,7 @@ export const BillItemsTable: React.FC<BillItemsTableProps> = ({
               <TableHead className="hidden md:table-cell">Tekst oryginalny</TableHead>
               <TableHead className="hidden md:table-cell">Ilość</TableHead>
               <TableHead className="hidden md:table-cell">Cena jednostkowa</TableHead>
+              <TableHead className="hidden md:table-cell text-right">Rabat</TableHead>
               <TableHead className="text-right">Cena całkowita</TableHead>
               <TableHead>Pewność</TableHead>
               <TableHead className="hidden md:table-cell">Status</TableHead>
@@ -91,6 +93,9 @@ export const BillItemsTable: React.FC<BillItemsTableProps> = ({
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
                   <Skeleton className="h-4 w-[80px]" />
+                </TableCell>
+                <TableCell className="hidden md:table-cell text-right">
+                  <Skeleton className="h-4 w-[70px] ml-auto" />
                 </TableCell>
                 <TableCell className="text-right">
                   <Skeleton className="h-4 w-[80px] ml-auto" />
@@ -130,6 +135,7 @@ export const BillItemsTable: React.FC<BillItemsTableProps> = ({
             <TableHead className="hidden md:table-cell">Tekst oryginalny</TableHead>
             <TableHead className="hidden md:table-cell">Ilość</TableHead>
             <TableHead className="hidden md:table-cell">Cena jednostkowa</TableHead>
+            <TableHead className="hidden md:table-cell text-right">Rabat</TableHead>
             <TableHead className="text-right">Cena całkowita</TableHead>
             <TableHead>Pewność</TableHead>
             <TableHead className="hidden md:table-cell">Status</TableHead>
@@ -144,6 +150,8 @@ export const BillItemsTable: React.FC<BillItemsTableProps> = ({
             const showOriginalTooltip = Boolean(
               item.original_text && productName !== item.original_text,
             );
+
+            const discountLabel = formatDiscountAmount(item.discount_amount);
 
             return (
               <TableRow key={item.id}>
@@ -180,6 +188,15 @@ export const BillItemsTable: React.FC<BillItemsTableProps> = ({
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
                   {formatPrice(item.unit_price)}
+                </TableCell>
+                <TableCell className="hidden md:table-cell text-right">
+                  {discountLabel ? (
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                      {discountLabel}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </TableCell>
                 <TableCell className="text-right font-medium">
                   {formatPrice(item.total_price)}

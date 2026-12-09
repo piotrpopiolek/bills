@@ -20,9 +20,9 @@ from src.ocr.exceptions import (
     ExtractionError,
     FileValidationError,
 )
+from src.ocr.reconciliation import reconcile_extracted_lines
 from src.ocr.schemas import (
     LLMReceiptExtraction,
-    OCRItem,
     OCRReceiptData,
 )
 
@@ -194,30 +194,43 @@ class OCRService:
         """
         system_prompt = """You are an expert OCR system specialized in reading Polish retail receipts (paragony fiskalne).
 
-Your task is to extract the following information:
+Your task is to transcribe the receipt literally in the exact order printed on the tape. Do NOT perform arithmetic, do NOT subtract discounts, and do NOT recalculate unit prices.
+
+Extract the following information:
 1. Shop name and address in strict order: "Shop name, ul. Example Street 123, 00-000 Example City"
-2. Purchase date and time: Extract the date and time exactly as shown on the receipt. 
+2. Purchase date and time: Extract the date and time exactly as shown on the receipt.
    - Preferred format: ISO 8601 (YYYY-MM-DDTHH:MM:SS) or YYYY-MM-DD HH:MM
    - Alternative formats accepted: DD/MM/YYYY HH:MM, DD.MM.YYYY HH:MM
    - If only date is available, use YYYY-MM-DD format
    - If date/time is not found or unclear, set to null
-3. List of all purchased items with:
-   - Product name (exactly as written on receipt)
-   - Quantity (default 1.0 if not specified)
-   - Unit price (if available)
-   - Total price for the item
-   - Suggested product category in Polish (e.g., "Nabiał", "Pieczywo", "Owoce", "Mięso", "Napoje")
-   - Confidence score (0.0-1.0) based on text clarity
-4. Total amount to pay
-5. Currency (default PLN)
+3. Ordered list of receipt lines (`items`) in the exact vertical order printed on the tape:
+   - For each purchased product line:
+     - `line_type`: "item"
+     - `name`: Product name exactly as written on the receipt
+     - `quantity`: Quantity (default 1.0 if not specified)
+     - `unit_price`: Regular unit price printed on that line (null if not printed)
+     - `total_price`: Line total exactly as printed on that sale line (before any separate OPUST/RABAT line beneath it)
+     - `category_suggestion`: Common Polish grocery category (e.g., "Nabiał", "Pieczywo", "Owoce", "Mięso", "Napoje")
+     - `confidence_score`: 0.0-1.0 based on text clarity
+   - For each item or basket discount line printed on the tape (e.g., "OPUST MASLO EKSTRA 200G C -3,00", "Rabat promocyjny -3,50", "RABAT LIDL PLUS -1,50"):
+     - `line_type`: "discount"
+     - `name`: Exact discount line text as printed
+     - `quantity`: 1.0
+     - `unit_price`: null
+     - `total_price`: Discount amount as printed (negative or positive; do NOT subtract it from the item above)
+     - `category_suggestion`: null
+     - `confidence_score`: 0.0-1.0 based on text clarity
+4. `printed_discounts_total`: If the receipt footer prints a discount summary line (e.g., "OPUSTY ŁĄCZNIE -3,00", "RAZEM RABAT", "TWÓJ RABAT", "ZAOSZCZĘDZONO"), put that summary number here (as a positive number) and do NOT include that summary line inside `items`. Otherwise null.
+5. `total_amount`: Final amount paid ("SUMA PLN").
+6. `currency`: Currency (default "PLN").
 
 Rules:
-- Extract data exactly as shown on the receipt
-- If information is unclear, set confidence_score < 0.8
-- If date/time is not found, set to null
-- Category suggestions should be common Polish grocery categories
-- Quantity and prices must be positive numbers
-- Total amount must match or be close to sum of item prices
+- Transcribe numbers exactly as printed on each line; never do the math yourself.
+- Keep sale lines and OPUST/RABAT lines in exact top-to-bottom receipt order.
+- Never put "OPUSTY ŁĄCZNIE" / "RAZEM RABAT" / "ZAOSZCZĘDZONO" footer summaries inside `items`.
+- Sale item quantity and prices are positive numbers; discount lines may carry the printed negative amount.
+- If information is unclear, set confidence_score < 0.8.
+- If date/time is not found, set to null.
 """
         return [system_prompt, image_part]
 
@@ -267,23 +280,34 @@ Rules:
 
     def _sanitize_schema(self, schema: dict[str, Any]) -> None:
         """
-        Usuwa klucze 'default', 'title' i '$defs' ze schematu JSON Schema,
-        ponieważ API Gemini (Protobuf) ich nie obsługuje.
-        Rozwija referencje ($ref) przez inlining definicji.
+        Czyści JSON Schema pod wymagania API Gemini (Protobuf):
+        - rozwija $defs/$ref przez inlining,
+        - zamienia Pydanticowe anyOf(T | null) na T + nullable=True,
+        - usuwa nieobsługiwane klucze ('default', 'title', 'additionalProperties').
         Działa rekurencyjnie (mutuje słownik).
         """
         if isinstance(schema, dict):
-            # Najpierw rozwiąż definicje ($defs), jeśli istnieją na najwyższym poziomie
             defs = schema.pop("$defs", {})
             if defs:
                 self._resolve_refs(schema, defs)
 
-            # Usuń nieobsługiwane klucze
-            for key in ["default", "title", "additionalProperties", "anyOf"]:
+            any_of = schema.pop("anyOf", None)
+            if isinstance(any_of, list):
+                non_null = [
+                    branch
+                    for branch in any_of
+                    if not (isinstance(branch, dict) and branch.get("type") == "null")
+                ]
+                has_null = len(non_null) < len(any_of)
+                if len(non_null) == 1 and isinstance(non_null[0], dict):
+                    schema.update(non_null[0])
+                    if has_null:
+                        schema["nullable"] = True
+
+            for key in ["default", "title", "additionalProperties"]:
                 if key in schema:
                     del schema[key]
 
-            # Rekurencja dla zagnieżdżonych struktur
             for value in schema.values():
                 self._sanitize_schema(value)
         elif isinstance(schema, list):
@@ -406,20 +430,19 @@ Rules:
 
     def _parse_response(self, llm_response: LLMReceiptExtraction) -> OCRReceiptData:
         """
-        Konwertuje LLMReceiptExtraction na OCRReceiptData.
+        Konwertuje surowe LLMReceiptExtraction na uzgodnione OCRReceiptData.
         """
-        # Konwersja float → Decimal dla wszystkich cen
-        items = [
-            OCRItem(
-                name=item.name,
-                quantity=Decimal(str(item.quantity)),
-                unit_price=Decimal(str(item.unit_price)) if item.unit_price else None,
-                total_price=Decimal(str(item.total_price)),
-                category_suggestion=item.category_suggestion,
-                confidence_score=item.confidence_score,
-            )
-            for item in llm_response.items
-        ]
+        total_amount = Decimal(str(llm_response.total_amount))
+        printed_discounts_total = (
+            Decimal(str(llm_response.printed_discounts_total))
+            if llm_response.printed_discounts_total is not None
+            else None
+        )
+        reconciled = reconcile_extracted_lines(
+            llm_response.items,
+            total_amount=total_amount,
+            printed_discounts_total=printed_discounts_total,
+        )
 
         # Parsowanie daty z różnych formatów
         date = None
@@ -434,7 +457,9 @@ Rules:
             shop_name=llm_response.shop_name,
             shop_address=llm_response.shop_address,
             date=date,
-            total_amount=Decimal(str(llm_response.total_amount)),
-            items=items,
+            total_amount=total_amount,
+            printed_discounts_total=reconciled.printed_discounts_total,
+            unallocated_discount=reconciled.unallocated_discount,
+            items=reconciled.items,
             currency=llm_response.currency,
         )

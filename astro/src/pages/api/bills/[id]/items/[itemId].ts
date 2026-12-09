@@ -11,6 +11,7 @@ const ItemPatchSchema = z
     name: z.string().trim().min(1).max(255).optional(),
     quantity: z.coerce.number().positive().optional(),
     unit_price: z.coerce.number().min(0).optional(),
+    discount_amount: z.coerce.number().min(0).optional(),
     total_price: z.coerce.number().min(0).optional(),
     category_id: z.number().int().positive().nullable().optional(),
   })
@@ -19,6 +20,7 @@ const ItemPatchSchema = z
       value.name !== undefined ||
       value.quantity !== undefined ||
       value.unit_price !== undefined ||
+      value.discount_amount !== undefined ||
       value.total_price !== undefined ||
       value.category_id !== undefined,
     { message: 'Brak zmian' },

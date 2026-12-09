@@ -20,6 +20,7 @@ const ItemCreateSchema = z.object({
   name: z.string().trim().min(1).max(255),
   quantity: z.coerce.number().positive(),
   unit_price: z.coerce.number().min(0),
+  discount_amount: z.coerce.number().min(0).default(0),
   total_price: z.coerce.number().min(0),
   category_id: z.number().int().positive().nullable().optional(),
 });

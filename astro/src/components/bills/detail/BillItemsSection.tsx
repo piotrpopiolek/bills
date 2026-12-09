@@ -4,6 +4,7 @@ import { BillItemsTable } from './BillItemsTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCategories } from '@/components/hooks/useCategories';
+import { computePaidTotal, parseDecimalInput } from '@/lib/bills/item-pricing';
 import { sumDifference } from '@/lib/bills/sum-difference';
 import type { ItemCreate, ItemWrite } from '@/lib/services/bills';
 
@@ -38,6 +39,7 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
     name: '',
     quantity: '1',
     unitPrice: '',
+    discountAmount: '0',
     totalPrice: '',
     categoryId: '',
   });
@@ -46,6 +48,7 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
     name: '',
     quantity: '',
     unitPrice: '',
+    discountAmount: '0',
     totalPrice: '',
     categoryId: '',
   });
@@ -83,16 +86,60 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
   const page = Math.floor(skip / Math.max(limit, 1)) + 1;
   const pageCount = Math.max(1, Math.ceil(itemTotal / Math.max(limit, 1)));
 
+  const visibleDiscountSum = useMemo(() => {
+    if (items.length !== itemTotal) {
+      return 0;
+    }
+    const sum = items.reduce((acc, item) => {
+      const value = parseFloat(item.discount_amount ?? '0');
+      return Number.isFinite(value) && value > 0 ? acc + value : acc;
+    }, 0);
+    return Math.round(sum * 100) / 100;
+  }, [items, itemTotal]);
+
   const startEdit = (item: BillItemResponse) => {
     setEditing(item);
     setEditDraft({
       name: item.index_name || item.candidate_name || item.original_text || '',
       quantity: item.quantity,
       unitPrice: item.unit_price,
+      discountAmount: item.discount_amount ?? '0.00',
       totalPrice: item.total_price,
       categoryId: item.category_id ? String(item.category_id) : '',
     });
     setFormError(null);
+  };
+
+  const updateDraftPricing = (patch: {
+    quantity?: string;
+    unitPrice?: string;
+    discountAmount?: string;
+  }) => {
+    setDraft((prev) => {
+      const next = { ...prev, ...patch };
+      const computed = computePaidTotal(
+        next.quantity,
+        next.unitPrice,
+        next.discountAmount,
+      );
+      return computed !== null ? { ...next, totalPrice: computed } : next;
+    });
+  };
+
+  const updateEditPricing = (patch: {
+    quantity?: string;
+    unitPrice?: string;
+    discountAmount?: string;
+  }) => {
+    setEditDraft((prev) => {
+      const next = { ...prev, ...patch };
+      const computed = computePaidTotal(
+        next.quantity,
+        next.unitPrice,
+        next.discountAmount,
+      );
+      return computed !== null ? { ...next, totalPrice: computed } : next;
+    });
   };
 
   return (
@@ -110,12 +157,23 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
           setFormError(null);
           void onCreateItem({
             name: draft.name,
-            quantity: Number(draft.quantity),
-            unit_price: Number(draft.unitPrice),
-            total_price: Number(draft.totalPrice),
+            quantity: parseDecimalInput(draft.quantity),
+            unit_price: parseDecimalInput(draft.unitPrice),
+            discount_amount:
+              draft.discountAmount.trim() === ''
+                ? 0
+                : parseDecimalInput(draft.discountAmount),
+            total_price: parseDecimalInput(draft.totalPrice),
             category_id: draft.categoryId ? Number(draft.categoryId) : null,
           }).then(() => {
-            setDraft({ name: '', quantity: '1', unitPrice: '', totalPrice: '', categoryId: '' });
+            setDraft({
+              name: '',
+              quantity: '1',
+              unitPrice: '',
+              discountAmount: '0',
+              totalPrice: '',
+              categoryId: '',
+            });
           }).catch((error: unknown) => {
             setFormError(error instanceof Error ? error.message : 'Nie udało się dodać pozycji');
           });
@@ -132,7 +190,7 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
           aria-label="Ilość"
           inputMode="decimal"
           value={draft.quantity}
-          onChange={(event) => setDraft({ ...draft, quantity: event.target.value })}
+          onChange={(event) => updateDraftPricing({ quantity: event.target.value })}
           required
         />
         <Input
@@ -140,8 +198,17 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
           inputMode="decimal"
           placeholder="Cena jedn."
           value={draft.unitPrice}
-          onChange={(event) => setDraft({ ...draft, unitPrice: event.target.value })}
+          onChange={(event) => updateDraftPricing({ unitPrice: event.target.value })}
           required
+        />
+        <Input
+          aria-label="Rabat nowej pozycji"
+          inputMode="decimal"
+          placeholder="Rabat"
+          value={draft.discountAmount}
+          onChange={(event) =>
+            updateDraftPricing({ discountAmount: event.target.value })
+          }
         />
         <Input
           aria-label="Cena całkowita"
@@ -168,9 +235,13 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
             setFormError(null);
             void onSaveItem(editing.id, {
               name: editDraft.name,
-              quantity: Number(editDraft.quantity),
-              unit_price: Number(editDraft.unitPrice),
-              total_price: Number(editDraft.totalPrice),
+              quantity: parseDecimalInput(editDraft.quantity),
+              unit_price: parseDecimalInput(editDraft.unitPrice),
+              discount_amount:
+                editDraft.discountAmount.trim() === ''
+                  ? 0
+                  : parseDecimalInput(editDraft.discountAmount),
+              total_price: parseDecimalInput(editDraft.totalPrice),
               category_id: editDraft.categoryId ? Number(editDraft.categoryId) : null,
             }).then(() => setEditing(null)).catch((error: unknown) => {
               setFormError(error instanceof Error ? error.message : 'Nie udało się zapisać pozycji');
@@ -185,18 +256,30 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
           />
           <Input
             aria-label="Ilość pozycji"
+            inputMode="decimal"
             value={editDraft.quantity}
-            onChange={(event) => setEditDraft({ ...editDraft, quantity: event.target.value })}
+            onChange={(event) => updateEditPricing({ quantity: event.target.value })}
             required
           />
           <Input
             aria-label="Cena jednostkowa pozycji"
+            inputMode="decimal"
             value={editDraft.unitPrice}
-            onChange={(event) => setEditDraft({ ...editDraft, unitPrice: event.target.value })}
+            onChange={(event) => updateEditPricing({ unitPrice: event.target.value })}
             required
           />
           <Input
+            aria-label="Rabat pozycji"
+            inputMode="decimal"
+            placeholder="Rabat"
+            value={editDraft.discountAmount}
+            onChange={(event) =>
+              updateEditPricing({ discountAmount: event.target.value })
+            }
+          />
+          <Input
             aria-label="Cena całkowita pozycji"
+            inputMode="decimal"
             value={editDraft.totalPrice}
             onChange={(event) => setEditDraft({ ...editDraft, totalPrice: event.target.value })}
             required
@@ -252,6 +335,12 @@ export const BillItemsSection: React.FC<BillItemsSectionProps> = ({
 
       {!isLoading && itemTotal > 0 && parsedItemsSum !== null && (
         <div className="flex flex-col items-end gap-2">
+          {visibleDiscountSum > 0 && (
+            <div className="text-right text-sm text-emerald-600 dark:text-emerald-400">
+              <span>Rabaty pozycji: </span>
+              <span className="font-medium">−{formatAmount(visibleDiscountSum)}</span>
+            </div>
+          )}
           <div className="text-right">
             <span className="text-sm text-muted-foreground">Suma pozycji: </span>
             <span className="font-medium">{formatAmount(parsedItemsSum)}</span>

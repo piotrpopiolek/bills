@@ -137,13 +137,14 @@ def processor_for(
         unit_price = (
             ocr_item.unit_price
             if ocr_item.unit_price is not None
-            else ocr_item.total_price
+            else (ocr_item.total_price + ocr_item.discount_amount) / ocr_item.quantity
         )
         return NormalizedItem(
             original_text=ocr_item.name,
             normalized_name=ocr_item.name.lower(),
             quantity=ocr_item.quantity,
             unit_price=unit_price,
+            discount_amount=ocr_item.discount_amount,
             total_price=ocr_item.total_price,
             category_id=None,
             product_index_id=None,

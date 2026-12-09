@@ -174,12 +174,13 @@ export interface ItemWrite {
   name?: string;
   quantity?: number;
   unit_price?: number;
+  discount_amount?: number;
   total_price?: number;
   category_id?: number | null;
 }
 
-export type ItemCreate = Required<Omit<ItemWrite, 'category_id'>> &
-  Pick<ItemWrite, 'category_id'>;
+export type ItemCreate = Required<Omit<ItemWrite, 'category_id' | 'discount_amount'>> &
+  Pick<ItemWrite, 'category_id' | 'discount_amount'>;
 
 export const createBillItem = async (
   billId: number,

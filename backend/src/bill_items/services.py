@@ -71,6 +71,7 @@ class BillItemService(AppService[BillItem, BillItemCreate, BillItemUpdate]):
         new_bill_item = BillItem(
             quantity=data.quantity,
             unit_price=data.unit_price,
+            discount_amount=data.discount_amount,
             total_price=data.total_price,
             is_verified=data.is_verified,
             verification_source=data.verification_source,
