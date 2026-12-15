@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from src.auth.models import MagicLink
     from src.bills.models import Bill
     from src.product_index_aliases.models import ProductIndexAlias
-    from src.telegram.models import TelegramMessage
+    from src.telegram_messages.models import TelegramMessage
 
 
 class User(Base):

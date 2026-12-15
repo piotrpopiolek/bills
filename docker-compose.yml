@@ -14,13 +14,12 @@ services:
       - backend/.env
     environment:
       - PORT=8000
-      # Host .env points at 127.0.0.1:54322 (local Supabase). Inside this
-      # container that address is the container itself, so reach the host instead.
-      - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
-      # Storage API on the host is 127.0.0.1:54321. Inside the container that
-      # address is the container itself.
-      - SUPABASE_URL=http://host.docker.internal:54321
-      - SUPABASE_PUBLIC_URL=http://127.0.0.1:54321
+      # Host ports 54322/54321 are not forwarded. Talk to the Supabase
+      # containers on their own Docker network instead.
+      - DATABASE_URL=postgresql://postgres:postgres@supabase_db_bills:5432/postgres
+      - SUPABASE_URL=http://supabase_kong_bills:8000
+      # Host ports 54321-54323 are blocked by Windows reserved ranges.
+      - SUPABASE_PUBLIC_URL=http://127.0.0.1:15421
       - WEB_APP_URL=http://localhost:8082
       - REDIS_URL=redis://redis:6379/0
       - ENV=development
@@ -31,6 +30,7 @@ services:
         condition: service_healthy
     networks:
       - bills-network
+      - supabase
     healthcheck:
       test: ['CMD', 'curl', '-f', 'http://localhost:8000/health']
       interval: 30s
@@ -77,9 +77,9 @@ services:
       - backend/.env
     environment:
       - PORT=8000
-      - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
-      - SUPABASE_URL=http://host.docker.internal:54321
-      - SUPABASE_PUBLIC_URL=http://127.0.0.1:54321
+      - DATABASE_URL=postgresql://postgres:postgres@supabase_db_bills:5432/postgres
+      - SUPABASE_URL=http://supabase_kong_bills:8000
+      - SUPABASE_PUBLIC_URL=http://127.0.0.1:15421
       - WEB_APP_URL=http://localhost:8082
       - REDIS_URL=redis://redis:6379/0
       - ENV=development
@@ -88,6 +88,7 @@ services:
         condition: service_healthy
     networks:
       - bills-network
+      - supabase
     restart: unless-stopped
 
   redis:
@@ -125,6 +126,9 @@ services:
 networks:
   bills-network:
     driver: bridge
+  supabase:
+    external: true
+    name: supabase_network_bills
 
 volumes:
   postgres_data:

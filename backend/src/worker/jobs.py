@@ -85,6 +85,7 @@ async def run_receipt(bill_id: int) -> None:
 
 async def process_receipt_job(ctx: dict[str, Any], bill_id: int) -> None:
     """One ARQ attempt. Retry while tries remain; the last failure stays error."""
+    _load_models()
     attempt = _job_try(ctx)
     if attempt > 1:
         await reopen_receipt(bill_id)

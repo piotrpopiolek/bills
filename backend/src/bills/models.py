@@ -24,7 +24,7 @@ from src.db.main import Base
 if TYPE_CHECKING:
     from src.bill_items.models import BillItem
     from src.shops.models import Shop
-    from src.telegram.models import TelegramMessage
+    from src.telegram_messages.models import TelegramMessage
     from src.users.models import User
 
 
