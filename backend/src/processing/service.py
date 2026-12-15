@@ -34,6 +34,8 @@ from src.processing.exceptions import (
     ReceiptInProgress,
     lock_miss_is_finished,
 )
+from src.product_candidates.services import ProductCandidateService
+from src.product_indexes.normalization import normalize_product_name
 from src.shops.services import ShopService
 from src.storage.service import StorageService
 
@@ -492,9 +494,10 @@ class BillsProcessorService:
         unit_price = ocr_item.unit_price
         if unit_price is None:
             unit_price = (ocr_item.total_price + ocr_item.discount_amount) / quantity
+        standardized = normalize_product_name(ocr_item.name) or ocr_item.name
         return NormalizedItem(
             original_text=ocr_item.name,
-            normalized_name=ocr_item.name,
+            normalized_name=standardized,
             quantity=quantity,
             unit_price=unit_price,
             discount_amount=ocr_item.discount_amount,
@@ -532,12 +535,16 @@ class BillsProcessorService:
             return 0
 
         created_count = 0
+        candidates = ProductCandidateService(self.session)
         for normalized_item in items:
             try:
                 # Mapowanie NormalizedItem -> BillItemCreate
                 # NormalizedItem już ma przeliczone ceny i walidację
                 bill_item_data = self._map_normalized_to_bill_item(
                     bill_id=bill_id, normalized_item=normalized_item
+                )
+                bill_item_data = await self._attach_standardized_name(
+                    candidates, bill_item_data, normalized_item
                 )
 
                 await self.bill_item_service.create(bill_item_data)
@@ -567,6 +574,27 @@ class BillsProcessorService:
                 bill_id,
             )
         return created_count
+
+    async def _attach_standardized_name(
+        self,
+        candidates: ProductCandidateService,
+        bill_item_data: BillItemCreate,
+        normalized_item: NormalizedItem,
+    ) -> BillItemCreate:
+        """Unknown OCR lines keep the same stored form as a later edit."""
+        if bill_item_data.index_id is not None or bill_item_data.candidate_id is not None:
+            return bill_item_data
+
+        standardized = normalize_product_name(
+            normalized_item.normalized_name or normalized_item.original_text
+        )
+        if not standardized:
+            return bill_item_data
+
+        candidate = await candidates.ensure_pending(
+            standardized, normalized_item.category_id
+        )
+        return bill_item_data.model_copy(update={"candidate_id": candidate.id})
 
     def _map_normalized_to_bill_item(
         self, bill_id: int, normalized_item: NormalizedItem

@@ -247,3 +247,32 @@ class ProductCandidateService(
         except IntegrityError as e:
             await self.session.rollback()
             raise e
+
+    async def ensure_pending(
+        self, representative_name: str, category_id: int | None = None
+    ) -> ProductCandidate:
+        """Find or create a pending candidate. OCR uses this; edit then adds a confirmation."""
+        if not representative_name:
+            raise ValueError("Product candidate name cannot be empty")
+
+        row = await self.session.scalar(
+            select(ProductCandidate).where(
+                ProductCandidate.representative_name == representative_name,
+                ProductCandidate.status == "pending",
+            )
+        )
+        if isinstance(row, ProductCandidate):
+            if category_id is not None and row.category_id is None:
+                row.category_id = category_id
+                await self.session.flush()
+            return row
+
+        candidate = ProductCandidate(
+            representative_name=representative_name,
+            user_confirmations=0,
+            category_id=category_id,
+            status="pending",
+        )
+        self.session.add(candidate)
+        await self.session.flush()
+        return candidate

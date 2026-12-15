@@ -509,12 +509,11 @@ class AICategorizationService:
         cleaned_text = self._preprocess_text(ocr_item.name)
 
         if not cleaned_text:
-            # Pusty tekst po czyszczeniu - fallback
-            # Używamy oryginalnej nazwy z OCR jako normalized_name
+            # Empty after cleaning — keep the raw OCR wording for both fields.
             fallback_category = await self.category_service.get_fallback_category()
             return NormalizedItem(
                 original_text=ocr_item.name,
-                normalized_name=ocr_item.name,  # Pozostawiamy nazwę z OCR
+                normalized_name=ocr_item.name,
                 quantity=ocr_item.quantity,
                 unit_price=ocr_item.unit_price or Decimal("0.0"),
                 discount_amount=ocr_item.discount_amount,

@@ -16,6 +16,7 @@ from src.categories.models import Category
 from src.common.exceptions import BillAccessDeniedError, ResourceNotFoundError
 from src.config import settings
 from src.product_candidates.models import ProductCandidate
+from src.product_candidates.services import ProductCandidateService
 from src.product_index_aliases.services import ProductIndexAliasService
 from src.product_indexes.models import ProductIndex
 from src.product_indexes.normalization import normalize_product_name
@@ -54,6 +55,7 @@ class ReceiptCorrection:
         self.items = BillItemService(session)
         self.indexes = ProductIndexService(session, usage=ModelUsage(session))
         self.aliases = ProductIndexAliasService(session)
+        self.candidates = ProductCandidateService(session)
 
     async def save_item(
         self,
@@ -200,25 +202,10 @@ class ReceiptCorrection:
     async def _grow_candidate(
         self, normalized: str, category_id: int | None
     ) -> ProductCandidate:
-        row = await self.session.scalar(
-            select(ProductCandidate).where(
-                ProductCandidate.representative_name == normalized,
-                ProductCandidate.status == "pending",
-            )
-        )
-        candidate = row if isinstance(row, ProductCandidate) else None
-        if candidate is None:
-            candidate = ProductCandidate(
-                representative_name=normalized,
-                user_confirmations=1,
-                category_id=category_id,
-                status="pending",
-            )
-            self.session.add(candidate)
-        else:
-            candidate.user_confirmations += 1
-            if category_id is not None:
-                candidate.category_id = category_id
+        candidate = await self.candidates.ensure_pending(normalized, category_id)
+        candidate.user_confirmations += 1
+        if category_id is not None:
+            candidate.category_id = category_id
         await self.session.flush()
         return candidate
 
