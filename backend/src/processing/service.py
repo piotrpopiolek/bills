@@ -582,7 +582,10 @@ class BillsProcessorService:
         normalized_item: NormalizedItem,
     ) -> BillItemCreate:
         """Unknown OCR lines keep the same stored form as a later edit."""
-        if bill_item_data.index_id is not None or bill_item_data.candidate_id is not None:
+        if (
+            bill_item_data.index_id is not None
+            or bill_item_data.candidate_id is not None
+        ):
             return bill_item_data
 
         standardized = normalize_product_name(

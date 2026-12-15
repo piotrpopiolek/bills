@@ -139,6 +139,7 @@ def processor_for(
             if ocr_item.unit_price is not None
             else (ocr_item.total_price + ocr_item.discount_amount) / ocr_item.quantity
         )
+        confidence = float(ocr_item.confidence_score)
         return NormalizedItem(
             original_text=ocr_item.name,
             normalized_name=ocr_item.name.lower(),
@@ -148,8 +149,8 @@ def processor_for(
             total_price=ocr_item.total_price,
             category_id=None,
             product_index_id=None,
-            confidence_score=1.0,
-            is_confident=True,
+            confidence_score=confidence,
+            is_confident=confidence >= 0.8,
         )
 
     ai = AsyncMock()
