@@ -356,7 +356,7 @@ export interface CreateShopCommand {
 
 export interface UpdateShopCommand {
   name?: string
-  address?: string
+  address?: string | null
 }
 
 export interface CreateCategoryCommand {

@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
+import type { ShopResponse } from '@/types';
 import { useShops } from '@/components/hooks/useShops';
 import { ShopsToolbar } from './ShopsToolbar';
 import { ShopsTable } from './ShopsTable';
+import { ShopEditDialog } from './ShopEditDialog';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -18,9 +20,20 @@ export const ShopsView: React.FC = () => {
     error,
     refetch
   } = useShops();
+  const [editingShop, setEditingShop] = useState<ShopResponse | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
+  };
+
+  const handleEdit = (shop: ShopResponse) => {
+    setEditingShop(shop);
+    setEditOpen(true);
+  };
+
+  const handleSaved = async () => {
+    await refetch();
   };
 
   // Calculate current page from skip and limit for UI display
@@ -60,11 +73,26 @@ export const ShopsView: React.FC = () => {
           </div>
         </div>
       ) : (
-        <ShopsTable 
-          data={data} 
-          isLoading={isLoading} 
+        <ShopsTable
+          data={data}
+          isLoading={isLoading}
+          onEdit={handleEdit}
         />
       )}
+
+      <ShopEditDialog
+        shop={editingShop}
+        open={editOpen}
+        onOpenChange={(open) => {
+          setEditOpen(open);
+          if (!open) {
+            setEditingShop(null);
+          }
+        }}
+        onSaved={() => {
+          void handleSaved();
+        }}
+      />
 
       {showPagination && !error && (
         <div className="flex items-center justify-end space-x-2 py-4">

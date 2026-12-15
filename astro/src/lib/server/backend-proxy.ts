@@ -13,7 +13,7 @@ function messageFor(status: number): string {
     return 'Brak autoryzacji';
   }
   if (status === 403) {
-    return 'Brak dostępu do tego paragonu';
+    return 'Brak dostępu';
   }
   if (status === 404) {
     return 'Nie znaleziono';

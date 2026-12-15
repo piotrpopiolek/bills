@@ -1,5 +1,21 @@
-import type { ShopsQueryParams, ShopListResponse, ApiResponse } from '../../types';
+import type {
+  ShopsQueryParams,
+  ShopListResponse,
+  ShopResponse,
+  UpdateShopCommand,
+  ApiResponse,
+} from '../../types';
 import { apiFetch } from '../api-client';
+
+async function readProxy<T>(response: Response, fallback: string): Promise<T> {
+  const body: { success?: boolean; message?: string; data?: T } = await response
+    .json()
+    .catch(() => ({}));
+  if (!response.ok || body.success === false) {
+    throw new Error(body.message || fallback);
+  }
+  return body.data as T;
+}
 
 export const getShops = async (params: ShopsQueryParams): Promise<ShopListResponse> => {
   const queryParams = new URLSearchParams();
@@ -38,5 +54,17 @@ export const getShops = async (params: ShopsQueryParams): Promise<ShopListRespon
     console.error('Error fetching shops:', error);
     throw error;
   }
+};
+
+export const updateShop = async (
+  shopId: number,
+  patch: UpdateShopCommand,
+): Promise<ShopResponse> => {
+  const response = await apiFetch(`/api/shops/${shopId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  return readProxy<ShopResponse>(response, 'Nie udało się zapisać sklepu');
 };
 

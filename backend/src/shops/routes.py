@@ -77,10 +77,10 @@ async def create_shop(
     summary="Update a shop",
 )
 async def update_shop(
-    shop_id: int, data: ShopUpdate, admin: AdminUser, service: ServiceDependency
+    shop_id: int, data: ShopUpdate, user: CurrentUser, service: ServiceDependency
 ) -> Shop:
     """
-    Update a shop.
+    Update a shop name or address after OCR mistakes.
     Requires authentication.
     """
     return await service.update(shop_id, data)
