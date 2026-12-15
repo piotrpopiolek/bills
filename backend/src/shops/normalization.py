@@ -2,11 +2,114 @@
 Moduł standaryzacji danych sklepów.
 
 Zapewnia transformację nazw sklepów i adresów do "złotego standardu":
-- shop_name: lowercase, trim, bez cudzysłowów, znormalizowane białe znaki
+- shop_name: NFC, lowercase, trim, bez cudzysłowów, znormalizowane białe znaki
+  i kanoniczne polskie formy prawne (sp. z o.o., s.a., sp. k., sp. j., s.c., ...)
 - address: lowercase, trim, bez przecinków, znormalizowany skrót ul., bez średników
 """
 
 import re
+import unicodedata
+
+_QUOTE_TRANSLATION = str.maketrans("", "", "\"'„”«»‘’")
+
+# Ordered most-specific first so compound forms (sp. z o.o. sp. k., p.s.a., s.k.a.)
+# never collide with shorter suffixes (s.a., sp. k.).
+_LEGAL_FORM_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    # Full Polish legal-form phrases
+    (
+        re.compile(
+            r"(?<![.\w])sp[oó][lł]k[aą]\s+z\s+ograniczon[aą]\s+odpowiedzialno[sś]ci[aą](?=$|[\s,;])"
+        ),
+        "sp. z o.o.",
+    ),
+    (
+        re.compile(r"(?<![.\w])prost[aą]\s+sp[oó][lł]k[aą]\s+akcyjn[aą](?=$|[\s,;])"),
+        "p.s.a.",
+    ),
+    (
+        re.compile(
+            r"(?<![.\w])sp[oó][lł]k[aą]\s+komandytowo[\s-]+akcyjn[aą](?=$|[\s,;])"
+        ),
+        "s.k.a.",
+    ),
+    (
+        re.compile(r"(?<![.\w])sp[oó][lł]k[aą]\s+akcyjn[aą](?=$|[\s,;])"),
+        "s.a.",
+    ),
+    (
+        re.compile(r"(?<![.\w])sp[oó][lł]k[aą]\s+komandytow[aą](?=$|[\s,;])"),
+        "sp. k.",
+    ),
+    (
+        re.compile(r"(?<![.\w])sp[oó][lł]k[aą]\s+jawn[aą](?=$|[\s,;])"),
+        "sp. j.",
+    ),
+    (
+        re.compile(r"(?<![.\w])sp[oó][lł]k[aą]\s+cywiln[aą](?=$|[\s,;])"),
+        "s.c.",
+    ),
+    (
+        re.compile(r"(?<![.\w])sp[oó][lł]k[aą]\s+partnersk[aą](?=$|[\s,;])"),
+        "sp. p.",
+    ),
+    # Abbreviated sp. z o.o. (including missing spaces, stray dots, 0/o OCR swaps,
+    # and duplicated trailing o.o. tokens)
+    (
+        re.compile(r"(?<![.\w])sp\.?\s*z\.?\s*[o0]\.?(?:\s*[o0]\.*)+(?=$|[\s,;])"),
+        "sp. z o.o.",
+    ),
+    # Deduplicate an immediately repeated "sp. z o.o. sp. z o.o."
+    (
+        re.compile(r"(?<![.\w])sp\. z o\.o\.(?:\s+sp\. z o\.o\.)+(?=$|[\s,;])"),
+        "sp. z o.o.",
+    ),
+    # p.s.a. and s.k.a. before s.a. / sp. k.
+    (
+        re.compile(r"(?<![.\w])p\.\s*s\.\s*a\.*(?=$|[\s,;])"),
+        "p.s.a.",
+    ),
+    (
+        re.compile(r"(?<![.\w])(?:sp|s)\.\s*k\.\s*a\.*(?=$|[\s,;])"),
+        "s.k.a.",
+    ),
+    # sp. k., sp. j., sp. p., s.c.
+    (
+        re.compile(r"(?<![.\w])(?:sp(?:\.\s*|\s+)k\.*|s\.\s*k\.*)(?=$|[\s,;])"),
+        "sp. k.",
+    ),
+    (
+        re.compile(r"(?<![.\w])(?:sp(?:\.\s*|\s+)j\.*|s\.\s*j\.*)(?=$|[\s,;])"),
+        "sp. j.",
+    ),
+    (
+        re.compile(r"(?<![.\w])(?:sp(?:\.\s*|\s+)p\.*)(?=$|[\s,;])"),
+        "sp. p.",
+    ),
+    (
+        re.compile(r"(?<![.\w])(?:sp(?:\.\s*|\s+)c\.*|s\.\s*c\.*)(?=$|[\s,;])"),
+        "s.c.",
+    ),
+    # s.a. (dotted form anywhere at token start, or standalone trailing "sa"/"s a")
+    (
+        re.compile(
+            r"(?<![.\w])s\.\s*a(?:\.\s*a)*\.+(?=$|[\s,;])|(?<![.\w])s\.\s*a(?=$|[\s,;])"
+        ),
+        "s.a.",
+    ),
+    (
+        re.compile(r"(?<=\s)s\s*a(?=$|[,;])"),
+        "s.a.",
+    ),
+)
+
+_TRAILING_PUNCTUATION = re.compile(r"[,;]+$")
+
+
+def _canonicalize_legal_forms(name: str) -> str:
+    result = name
+    for pattern, replacement in _LEGAL_FORM_RULES:
+        result = pattern.sub(replacement, result)
+    return result
 
 
 def normalize_shop_name(name: str) -> str:
@@ -14,10 +117,12 @@ def normalize_shop_name(name: str) -> str:
     Standaryzuje nazwę sklepu do złotego standardu.
 
     Transformacje:
+    - normalizacja Unicode NFC
     - lowercase (zamiana na małe litery)
     - trim (usunięcie białych znaków na początku i końcu)
-    - usunięcie cudzysłowów (pojedynczych i podwójnych)
+    - usunięcie cudzysłowów (ASCII i polskich typograficznych)
     - normalizacja białych znaków (wiele spacji → jedna spacja)
+    - kanonizacja polskich form prawnych (np. sp. z o.o., s.a., sp. k., sp. j., s.c.)
 
     Args:
         name: Nazwa sklepu do znormalizowania
@@ -29,28 +134,26 @@ def normalize_shop_name(name: str) -> str:
         >>> normalize_shop_name("DINO POLSKA S.A.")
         'dino polska s.a.'
         >>> normalize_shop_name('"POIN" SP.Z O.O.')
-        'poin sp.z o.o.'
+        'poin sp. z o.o.'
+        >>> normalize_shop_name("Aldi Sp. Z.o.o.")
+        'aldi sp. z o.o.'
+        >>> normalize_shop_name("Aldi Sp. Z O.O. O.O.")
+        'aldi sp. z o.o.'
         >>> normalize_shop_name("  ALDI  ")
         'aldi'
-        >>> normalize_shop_name("ALDI Sp. z o.o.")
-        'aldi sp. z o.o.'
     """
     if not name:
         return ""
 
-    # lowercase
-    normalized = name.lower()
+    normalized = unicodedata.normalize("NFC", name).lower().strip()
+    normalized = normalized.translate(_QUOTE_TRANSLATION)
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    if not normalized:
+        return ""
 
-    # trim
-    normalized = normalized.strip()
-
-    # usunięcie cudzysłowów (pojedynczych i podwójnych)
-    normalized = normalized.replace('"', "").replace("'", "")
-
-    # normalizacja białych znaków (wiele spacji/tabulacji → jedna spacja)
-    normalized = re.sub(r"\s+", " ", normalized)
-
-    return normalized.strip()
+    normalized = _canonicalize_legal_forms(normalized)
+    normalized = _TRAILING_PUNCTUATION.sub("", normalized)
+    return re.sub(r"\s+", " ", normalized).strip()
 
 
 def normalize_shop_address(address: str | None) -> str | None:

@@ -137,41 +137,44 @@ export function parseAmount(amount: number | string | null | undefined): number 
   return amount;
 }
 
+const LEGAL_FORM_DISPLAY_RULES: Array<[RegExp, string]> = [
+  [
+    /(?<![.\p{L}\p{N}])sp\.?\s*z\.?\s*[o0]\.?(?:\s*[o0]\.*)+(?=$|[\s,;])/giu,
+    'Sp. z o.o.',
+  ],
+  [/(?<![.\p{L}\p{N}])sp\. z o\.o\.(?:\s+sp\. z o\.o\.)+(?=$|[\s,;])/giu, 'Sp. z o.o.'],
+  [/(?<![.\p{L}\p{N}])p\.\s*s\.\s*a\.*(?=$|[\s,;])/giu, 'P.S.A.'],
+  [/(?<![.\p{L}\p{N}])(?:sp|s)\.\s*k\.\s*a\.*(?=$|[\s,;])/giu, 'S.K.A.'],
+  [/(?<![.\p{L}\p{N}])(?:sp(?:\.\s*|\s+)k\.*|s\.\s*k\.*)(?=$|[\s,;])/giu, 'Sp. k.'],
+  [/(?<![.\p{L}\p{N}])(?:sp(?:\.\s*|\s+)j\.*|s\.\s*j\.*)(?=$|[\s,;])/giu, 'Sp. j.'],
+  [/(?<![.\p{L}\p{N}])(?:sp(?:\.\s*|\s+)p\.*)(?=$|[\s,;])/giu, 'Sp. p.'],
+  [/(?<![.\p{L}\p{N}])(?:sp(?:\.\s*|\s+)c\.*|s\.\s*c\.*)(?=$|[\s,;])/giu, 'S.C.'],
+  [
+    /(?<![.\p{L}\p{N}])s\.\s*a(?:\.\s*a)*\.+(?=$|[\s,;])|(?<![.\p{L}\p{N}])s\.\s*a(?=$|[\s,;])/giu,
+    'S.A.',
+  ],
+  [/(?<=\s)s\s*a(?=$|[,;])/giu, 'S.A.'],
+];
+
 /**
- * Formatuje nazwę sklepu, aby każdy wyraz rozpoczynał się od wielkiej litery
+ * Formatuje nazwę sklepu do czytelnej postaci z poprawną pisownią polskich form prawnych.
  * @param shopName - Nazwa sklepu do sformatowania
- * @returns Sformatowana nazwa sklepu (np. "Biedronka", "Dino Polska S.A.")
+ * @returns Sformatowana nazwa sklepu (np. "Biedronka", "Dino Polska S.A.", "Aldi Sp. z o.o.")
  */
 export function formatShopName(shopName: string | null | undefined): string {
-  if (!shopName) {
+  const trimmed = shopName?.trim();
+  if (!trimmed) {
     return 'Nieznany sklep';
   }
 
-  // Podziel na słowa i sformatuj każde słowo
-  return shopName
+  let formatted = trimmed
     .split(/\s+/)
-    .map((word) => {
-      if (!word) return '';
-      
-      const trimmedWord = word.trim();
-      const lowerWord = trimmedWord.toLowerCase();
-      
-      // Obsługa skrótów firmowych - pisane wielkimi literami
-      if (lowerWord === 's.a.' || lowerWord === 'sa') {
-        return 'S.A.';
-      }
-      if (lowerWord === 'sp.' || lowerWord === 'sp') {
-        return 'Sp.';
-      }
-      if (lowerWord === 'z') {
-        return 'Z';
-      }
-      if (lowerWord === 'o.' || lowerWord === 'o.o.' || lowerWord === 'oo') {
-        return 'O.O.';
-      }
-      
-      // Dla innych słów - pierwsza litera wielka, reszta mała
-      return trimmedWord.charAt(0).toUpperCase() + trimmedWord.slice(1).toLowerCase();
-    })
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
+
+  for (const [pattern, replacement] of LEGAL_FORM_DISPLAY_RULES) {
+    formatted = formatted.replace(pattern, replacement);
+  }
+
+  return formatted;
 }

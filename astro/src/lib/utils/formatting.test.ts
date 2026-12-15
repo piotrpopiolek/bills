@@ -58,7 +58,15 @@ describe('formatDate', () => {
 describe('formatShopName', () => {
   it.each([
     { name: 'dino polska s.a.', expected: 'Dino Polska S.A.' },
-    { name: 'aldi sp. z o.o.', expected: 'Aldi Sp. Z O.O.' },
+    { name: 'aldi sp. z o.o.', expected: 'Aldi Sp. z o.o.' },
+    { name: 'aldi sp. z o. o.', expected: 'Aldi Sp. z o.o.' },
+    { name: 'aldi sp. z.o.o.', expected: 'Aldi Sp. z o.o.' },
+    { name: 'aldi sp. z o.o. o.o.', expected: 'Aldi Sp. z o.o.' },
+    { name: 'lidl sp. z o.o. sp. k.', expected: 'Lidl Sp. z o.o. Sp. k.' },
+    { name: 'piekarnia kowalski sp. j.', expected: 'Piekarnia Kowalski Sp. j.' },
+    { name: 'warzywniak nowak s.c.', expected: 'Warzywniak Nowak S.C.' },
+    { name: 'sklep zoo', expected: 'Sklep Zoo' },
+    { name: 'sklep dla psa', expected: 'Sklep Dla Psa' },
     { name: null, expected: 'Nieznany sklep' },
     { name: undefined, expected: 'Nieznany sklep' },
     { name: '', expected: 'Nieznany sklep' },

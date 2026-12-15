@@ -198,6 +198,7 @@ Your task is to transcribe the receipt literally in the exact order printed on t
 
 Extract the following information:
 1. Shop name and address in strict order: "Shop name, ul. Example Street 123, 00-000 Example City"
+   - Use standard Polish legal form abbreviations without repeating parts (e.g., "Sp. z o.o.", "S.A.", "Sp. k.", "Sp. j.", "S.C.")
 2. Purchase date and time: Extract the date and time exactly as shown on the receipt.
    - Preferred format: ISO 8601 (YYYY-MM-DDTHH:MM:SS) or YYYY-MM-DD HH:MM
    - Alternative formats accepted: DD/MM/YYYY HH:MM, DD.MM.YYYY HH:MM
